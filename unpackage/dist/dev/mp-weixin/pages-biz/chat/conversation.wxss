@@ -5,6 +5,27 @@
 	flex-direction: column;
 	height: 100vh;
 }
+.peer-status.data-v-46f15878 {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 56rpx;
+	background: #F7F7F7;
+}
+.peer-dot.data-v-46f15878 {
+	width: 14rpx;
+	height: 14rpx;
+	border-radius: 50%;
+	background: #C0C4CC;
+	margin-right: 10rpx;
+}
+.peer-dot-on.data-v-46f15878 {
+	background: #22C55E;
+}
+.peer-status-text.data-v-46f15878 {
+	font-size: 22rpx;
+	color: #8B919C;
+}
 .message-scroll.data-v-46f15878 {
 	flex: 1;
 	overflow-y: auto;

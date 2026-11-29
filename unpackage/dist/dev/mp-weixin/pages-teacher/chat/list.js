@@ -72,11 +72,12 @@ const _sfc_main = {
     };
   },
   methods: {
+    displayImageUrl: utils_imageConfig.displayImageUrl,
     bindChatPush() {
       if (this._onChatPush)
         return;
       this._onChatPush = (payload) => {
-        common_vendor.index.__f__("log", "at pages-teacher/chat/list.vue:150", "[teacher-chat-list] 收到 push，刷新列表", payload);
+        common_vendor.index.__f__("log", "at pages-teacher/chat/list.vue:151", "[teacher-chat-list] 收到 push，刷新列表", payload);
         this.refreshConversationsSilently();
       };
       utils_chatPush.onChatPush(this._onChatPush);
@@ -144,13 +145,13 @@ const _sfc_main = {
           this.$nextTick(() => this.loadConversations());
         }
       } catch (e) {
-        common_vendor.index.__f__("error", "at pages-teacher/chat/list.vue:219", "[teacher-chat-list] 静默刷新失败:", e);
+        common_vendor.index.__f__("error", "at pages-teacher/chat/list.vue:220", "[teacher-chat-list] 静默刷新失败:", e);
       } finally {
         this.silentPolling = false;
       }
     },
     async refreshData() {
-      common_vendor.index.__f__("log", "at pages-teacher/chat/list.vue:225", "[teacher-chat-list] 下拉刷新：重新加载会话列表");
+      common_vendor.index.__f__("log", "at pages-teacher/chat/list.vue:226", "[teacher-chat-list] 下拉刷新：重新加载会话列表");
       await this.loadConversations(true);
     },
     resetAndLoad() {
@@ -223,7 +224,7 @@ const _sfc_main = {
           common_vendor.index.showToast({ title: res.message || "加载会话失败", icon: "none" });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-teacher/chat/list.vue:296", "加载会话列表失败:", error);
+        common_vendor.index.__f__("error", "at pages-teacher/chat/list.vue:297", "加载会话列表失败:", error);
         common_vendor.index.showToast({ title: "加载失败，请稍后重试", icon: "none" });
       } finally {
         this.loading = false;
@@ -344,7 +345,7 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
   } : common_vendor.e({
     g: common_vendor.f($data.displayList, (item, k0, i0) => {
       return common_vendor.e({
-        a: item.avatar || $data.defaultAvatarUrl,
+        a: $options.displayImageUrl(item.avatar, $data.defaultAvatarUrl),
         b: common_vendor.t(item.name),
         c: common_vendor.t($options.formatTime(item.last_message_time)),
         d: common_vendor.t($options.formatLastMessage(item.last_message) || "暂无消息"),

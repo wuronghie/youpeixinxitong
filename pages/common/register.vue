@@ -3,7 +3,7 @@
 	<view class="page">
 		<scroll-view scroll-y class="scroll">
 			<view class="hero-card" :class="{ muted: !canEdit }" @click="chooseAvatar">
-				<image class="avatar" :src="formData.avatar || defaultAvatar" mode="aspectFill" />
+				<image class="avatar" :src="displayImageUrl(formData.avatar, defaultAvatar)" mode="aspectFill" />
 				<view class="hero-main">
 					<text class="hero-name">{{ heroName }}</text>
 					<text class="hero-meta">{{ avatarUploading ? '上传中...' : '点击更换头像' }}</text>
@@ -157,7 +157,7 @@
 <script>
 import { mockUserInfo, useMockData } from '@/utils/mockData.js'
 import pullRefreshMixin from '@/utils/pullRefreshMixin.js'
-import { getDefaultAvatarUrl } from '@/utils/imageConfig.js'
+import { getDefaultAvatarUrl, displayImageUrl } from '@/utils/imageConfig.js'
 import { redirectByRole } from '@/utils/auth.js'
 import { bindWeixinPhoneAndSync, refreshBoundPhone, pickUserPhone, isValidCnMobile } from '@/utils/wxPhone.js'
 import { 
@@ -273,6 +273,7 @@ export default {
 		this.initPage()
 	},
 	methods: {
+		displayImageUrl,
 		async refreshData() {
 			console.log('[register] 下拉刷新：重新加载资料')
 			await this.initPage(true)

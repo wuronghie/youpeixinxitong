@@ -32,7 +32,7 @@
 					<view class="avatar-shell rounded-circle d-flex a-center j-center">
 						<image
 							class="hero-avatar rounded-circle"
-							:src="teacherInfo.avatar || defaultAvatarUrl"
+							:src="displayImageUrl(teacherInfo.avatar, defaultAvatarUrl)"
 							mode="aspectFill"
 						/>
 					</view>
@@ -279,7 +279,7 @@
 
 <script>
 import { useMockData, mockTeachers } from '@/utils/mockData.js'
-import { getDefaultAvatarUrl, getIconUrl } from '@/utils/imageConfig.js'
+import { getDefaultAvatarUrl, getIconUrl, displayImageUrl, resolveCloudFileUrl } from '@/utils/imageConfig.js'
 import { saveAppointmentTeacherPreview } from '../utils/appointmentTeacherPreview.js'
 
 export default {
@@ -441,6 +441,7 @@ export default {
 		}
 	},
 	methods: {
+		displayImageUrl,
 		async refreshData() {
 			this.isRefreshing = true
 			try {
@@ -496,8 +497,7 @@ export default {
 			if (!item) return ''
 			const u = item.image_url || item.image
 			if (!u || typeof u !== 'string') return ''
-			const s = u.trim()
-			return s.startsWith('http') ? s : ''
+			return resolveCloudFileUrl(u.trim()) || ''
 		},
 		previewQualificationCertificates(index) {
 			const list = this.teacherInfo.qualifications || []
@@ -1233,6 +1233,10 @@ export default {
 	font-size: 26rpx;
 	color: #5C6370;
 	line-height: 1.6;
+	/* 教师自我介绍/评价含 \n 换行，需保留；长数字或链接无断点，需强制折行避免溢出裁切 */
+	white-space: pre-wrap;
+	word-break: break-word;
+	overflow-wrap: break-word;
 }
 
 .chip-row {

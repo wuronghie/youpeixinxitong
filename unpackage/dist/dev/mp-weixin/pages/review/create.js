@@ -193,7 +193,7 @@ const _sfc_main = {
     }
     return (_ctx, _cache) => {
       return common_vendor.e({
-        a: teacherInfo.avatar || common_vendor.unref(defaultAvatarUrl),
+        a: common_vendor.unref(utils_imageConfig.displayImageUrl)(teacherInfo.avatar, common_vendor.unref(defaultAvatarUrl)),
         b: common_vendor.t(teacherInfo.name || "教师"),
         c: common_vendor.t(teacherMeta.value),
         d: isTrial.value

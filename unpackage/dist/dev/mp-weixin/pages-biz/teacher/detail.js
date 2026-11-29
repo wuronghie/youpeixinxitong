@@ -160,6 +160,7 @@ const _sfc_main = {
     };
   },
   methods: {
+    displayImageUrl: utils_imageConfig.displayImageUrl,
     async refreshData() {
       this.isRefreshing = true;
       try {
@@ -206,7 +207,7 @@ const _sfc_main = {
           throw new Error(result.message || "加载失败");
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/teacher/detail.vue:488", "加载教师详情失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/teacher/detail.vue:489", "加载教师详情失败:", error);
         this.loadError = error.message || "加载失败，请稍后重试";
         common_vendor.index.showToast({ title: this.loadError, icon: "none" });
       } finally {
@@ -219,8 +220,7 @@ const _sfc_main = {
       const u = item.image_url || item.image;
       if (!u || typeof u !== "string")
         return "";
-      const s = u.trim();
-      return s.startsWith("http") ? s : "";
+      return utils_imageConfig.resolveCloudFileUrl(u.trim()) || "";
     },
     previewQualificationCertificates(index) {
       const list = this.teacherInfo.qualifications || [];
@@ -679,7 +679,7 @@ const _sfc_main = {
 };
 function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
   return common_vendor.e({
-    a: $data.teacherInfo.avatar || $data.defaultAvatarUrl,
+    a: $options.displayImageUrl($data.teacherInfo.avatar, $data.defaultAvatarUrl),
     b: common_vendor.t($data.teacherInfo.display_name || $data.teacherInfo.name || "教师"),
     c: $options.teacherGenderText($data.teacherInfo.gender)
   }, $options.teacherGenderText($data.teacherInfo.gender) ? {

@@ -9,7 +9,8 @@
 
 // ========== CDN配置 ==========
 // uniCloud云存储下载域名
-const CDN_BASE_URL = 'https://mp-feefb659-358b-4c0f-938b-e3764472432b.cdn.bspapp.com'
+// const CDN_BASE_URL = 'https://mp-feefb659-358b-4c0f-938b-e3764472432b.cdn.bspapp.com' //阿里云
+const CDN_BASE_URL = 'https://env-00jy6xwsp3a5.normal.cloudstatic.cn' //支付宝云
 // =============================
 
 /**
@@ -35,6 +36,37 @@ export function getStaticImageUrl(path) {
   
   // 其他情况返回原路径（可能是完整URL或其他格式）
   return path
+}
+
+/**
+ * 云存储 fileID 转成可给 image 使用的地址。
+ * cloud:// 不能直接当图片 src，小程序会把它当成当前页面下的相对路径。
+ */
+export function resolveCloudFileUrl(fileId) {
+  if (!fileId || typeof fileId !== 'string') return ''
+  if (/^https?:\/\//i.test(fileId) || fileId.startsWith('wxfile://') || fileId.startsWith('data:')) {
+    return fileId
+  }
+  if (fileId.startsWith('/static/') || fileId.startsWith('static/')) {
+    return getStaticImageUrl(fileId)
+  }
+  if (fileId.startsWith('cloud://')) {
+    const body = fileId.slice('cloud://'.length)
+    const slash = body.indexOf('/')
+    if (slash > 0) {
+      const spaceId = body.slice(0, slash)
+      const path = body.slice(slash)
+      if (CDN_BASE_URL.indexOf(spaceId) !== -1) {
+        return `${CDN_BASE_URL}${path}`
+      }
+    }
+  }
+  return ''
+}
+
+/** 给 image 用：cloud:// 转成 CDN，已是 http 则原样返回 */
+export function displayImageUrl(fileId, fallback = '') {
+  return resolveCloudFileUrl(fileId) || fallback || ''
 }
 
 /**

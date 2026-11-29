@@ -8,7 +8,7 @@
 				<view class="form-row" @click="chooseAvatar">
 					<text class="form-label">头像</text>
 					<view class="avatar-side">
-						<image class="avatar" :src="formData.avatar || defaultAvatarUrl" mode="aspectFill" />
+						<image class="avatar" :src="displayImageUrl(formData.avatar, defaultAvatarUrl)" mode="aspectFill" />
 						<text class="form-em">点击更换</text>
 					</view>
 				</view>
@@ -68,7 +68,7 @@
 
 <script>
 import { mockUserInfo, useMockData } from '@/utils/mockData.js'
-import { getDefaultAvatarUrl } from '@/utils/imageConfig.js'
+import { getDefaultAvatarUrl, displayImageUrl } from '@/utils/imageConfig.js'
 
 export default {
 	name: 'UserProfile',
@@ -93,6 +93,7 @@ export default {
 		this.loadUserInfo()
 	},
 	methods: {
+		displayImageUrl,
 		async loadUserInfo() {
 			try {
 				const stored = uni.getStorageSync('userInfo')

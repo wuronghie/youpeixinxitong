@@ -6,6 +6,7 @@
   "notifyType": "template",
   "templates": {
     "check_in": "2DqafAtEP-xD_Ozi7c8R3dyI1YiBqBLkOWMHh4cDqQE",
+    "check_out": "teSbnrrB89rmZJ1oSETMZNgDA3VLr3YiHHXTjcf4SpE",
     "new_chat": "btcgyTDHTfLiYb2WXmwgqiNzdMLglLeRAgKwSWX4GkM",
     "appointment_success": "f8ayRdkNq-pYOe9gdXNz9OpIFZfKBKhpxfyQZ7_pKoM",
     "class_remind": "c4Pw9vfdfDNLhuwdh_IVLmVAGGbOdigVus6bYfzh6UE",
@@ -17,6 +18,12 @@
       "thing13": "place",
       "thing18": "person",
       "time19": "time"
+    },
+    "check_out": {
+      "thing1": "person",
+      "time2": "time",
+      "thing6": "course",
+      "thing5": "place"
     },
     "new_chat": {
       "thing2": "visitor_name",

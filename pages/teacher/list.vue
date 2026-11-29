@@ -231,7 +231,7 @@
 							<view class="card-top">
 								<image
 									class="avatar"
-									:src="teacher.avatar || defaultAvatarUrl"
+									:src="displayImageUrl(teacher.avatar, defaultAvatarUrl)"
 									mode="aspectFill"
 								/>
 								<view class="card-info">
@@ -315,7 +315,7 @@ import ParentTabBar from '@/components/ParentTabBar.vue'
 import LocationBar from '@/components/LocationBar.vue'
 import pullRefreshMixin from '@/utils/pullRefreshMixin.js'
 import { checkPendingTrialConfirmReminder } from '@/utils/trialConfirmReminder.js'
-import { getDefaultAvatarUrl, getIconUrl } from '@/utils/imageConfig.js'
+import { getDefaultAvatarUrl, getIconUrl, displayImageUrl } from '@/utils/imageConfig.js'
 
 export default {
 	name: 'TeacherList',
@@ -617,6 +617,7 @@ export default {
 		}
 	},
 	methods: {
+		displayImageUrl,
 		// 顶部筛选栏：切换下拉
 		toggleDropdown(type) {
 			this.activeDropdown = this.activeDropdown === type ? '' : type

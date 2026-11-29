@@ -25,8 +25,9 @@ const _sfc_main = {
     this.refreshList();
   },
   methods: {
+    displayImageUrl: utils_imageConfig.displayImageUrl,
     async refreshData() {
-      common_vendor.index.__f__("log", "at pages-biz/user/collection.vue:95", "[user-collection] 下拉刷新：重新加载收藏列表");
+      common_vendor.index.__f__("log", "at pages-biz/user/collection.vue:96", "[user-collection] 下拉刷新：重新加载收藏列表");
       await this.refreshList();
     },
     async refreshList() {
@@ -53,7 +54,7 @@ const _sfc_main = {
       try {
         await this.loadCollection();
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/user/collection.vue:121", "刷新失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/user/collection.vue:122", "刷新失败:", error);
         common_vendor.index.showToast({ title: "刷新失败，请稍后再试", icon: "none" });
       } finally {
         this.refresherTriggered = false;
@@ -98,7 +99,7 @@ const _sfc_main = {
           }
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/user/collection.vue:169", "加载收藏列表失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/user/collection.vue:170", "加载收藏列表失败:", error);
         common_vendor.index.showToast({ title: "加载失败，请稍后再试", icon: "none" });
       }
     },
@@ -128,7 +129,7 @@ const _sfc_main = {
               common_vendor.index.showToast({ title: result.message || "操作失败", icon: "none" });
             }
           } catch (error) {
-            common_vendor.index.__f__("error", "at pages-biz/user/collection.vue:197", "取消收藏失败:", error);
+            common_vendor.index.__f__("error", "at pages-biz/user/collection.vue:198", "取消收藏失败:", error);
             common_vendor.index.showToast({ title: "取消失败，请稍后再试", icon: "none" });
           }
         }
@@ -147,7 +148,7 @@ const _sfc_main = {
         },
         fail: (err) => {
           this._navigatingDetail = false;
-          common_vendor.index.__f__("warn", "at pages-biz/user/collection.vue:212", "[collection] navigateTo detail failed:", err && err.errMsg);
+          common_vendor.index.__f__("warn", "at pages-biz/user/collection.vue:213", "[collection] navigateTo detail failed:", err && err.errMsg);
           if (err && /timeout/i.test(err.errMsg || "")) {
             common_vendor.index.showToast({ title: "加载超时，请重试", icon: "none" });
           }
@@ -209,7 +210,7 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
   } : {
     g: common_vendor.f($data.collectionList, (teacher, k0, i0) => {
       return common_vendor.e({
-        a: teacher.avatar || $data.defaultAvatar,
+        a: $options.displayImageUrl(teacher.avatar, $data.defaultAvatar),
         b: common_vendor.t(teacher.teacher_name || "教师"),
         c: teacher.is_verified
       }, teacher.is_verified ? {} : {}, {

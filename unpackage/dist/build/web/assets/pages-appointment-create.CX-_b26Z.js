@@ -1,0 +1,1 @@
+import{c as e,o as r,i as o}from"./index-Cz3K4xwB.js";import{r as t}from"./subpackageRedirect.CNfcqYpt.js";import{_ as a}from"./_plugin-vue_export-helper.BCo6x5W8.js";const s=a({onLoad(e){t("/pages-biz/appointment/create",e)}},[["render",function(t,a,s,n,p,i){const c=o;return r(),e(c)}]]);export{s as default};

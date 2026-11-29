@@ -1,7 +1,7 @@
 <template>
 	<view class="page">
 		<view class="id-card">
-			<image class="avatar" :src="profile.avatar || defaultAvatar" mode="aspectFill"></image>
+			<image class="avatar" :src="displayImageUrl(profile.avatar, defaultAvatar)" mode="aspectFill"></image>
 			<view class="id-main">
 				<text class="id-name">{{ profile.display_name || '教师' }}</text>
 				<text v-if="stats.totalReviews > 0" class="id-rating">综合评分 {{ stats.averageRating || '0.0' }}</text>
@@ -64,9 +64,9 @@
 					<image
 						v-if="cert.image"
 						class="cert-thumb"
-						:src="cert.image"
+						:src="displayImageUrl(cert.image)"
 						mode="aspectFill"
-						@click="previewImage(cert.image)"
+						@click="previewImage(displayImageUrl(cert.image))"
 					></image>
 				</view>
 			</view>
@@ -86,7 +86,7 @@
 import { mockTeachers, useMockData } from '@/utils/mockData.js'
 import pullRefreshMixin from '@/utils/pullRefreshMixin.js'
 
-import { getDefaultAvatarUrl } from '@/utils/imageConfig.js'
+import { getDefaultAvatarUrl, displayImageUrl } from '@/utils/imageConfig.js'
 
 const defaultAvatar = getDefaultAvatarUrl()
 
@@ -143,6 +143,7 @@ export default {
 		}
 	},
 	methods: {
+		displayImageUrl,
 		async refreshData() {
 			console.log('[profile] 下拉刷新：重新加载资料')
 			await this.loadProfile()
@@ -358,6 +359,10 @@ export default {
 	font-size: 26rpx;
 	color: #5C6370;
 	line-height: 1.7;
+	/* 保留自我介绍中的换行，长串数字/链接强制折行 */
+	white-space: pre-wrap;
+	word-break: break-word;
+	overflow-wrap: break-word;
 }
 
 .intro.muted {

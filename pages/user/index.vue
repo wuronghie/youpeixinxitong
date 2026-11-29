@@ -130,6 +130,13 @@
 					</view>
 					<text class="iconfont icon-you menu-arrow"></text>
 				</view>
+				<view class="menu-item" hover-class="menu-item--hover" @click="sendOaTest">
+					<view class="menu-left">
+						<view class="menu-ico"><text class="iconfont icon-xiaoxi"></text></view>
+						<text class="menu-text">测试服务号通知</text>
+					</view>
+					<text class="code-pill">{{ oaTesting ? '发送中' : '发送' }}</text>
+				</view>
 				<view class="menu-item" hover-class="menu-item--hover" @click="goToPage('/pages-biz/user/messages')">
 					<view class="menu-left">
 						<view class="menu-ico"><text class="iconfont icon-xiaoxi"></text></view>
@@ -180,7 +187,7 @@
 import { mockUserInfo, useMockData } from '@/utils/mockData.js'
 import { clearStoredAuth, setStoredUserInfo } from '@/utils/auth.js'
 import ParentTabBar from '@/components/ParentTabBar.vue'
-import { getDefaultAvatarUrl, getRecruitmentIconUrl, getInviteIconUrl } from '@/utils/imageConfig.js'
+import { getDefaultAvatarUrl, getRecruitmentIconUrl, getInviteIconUrl, resolveCloudFileUrl } from '@/utils/imageConfig.js'
 import { checkPendingTrialConfirmReminder } from '@/utils/trialConfirmReminder.js'
 import { createAppPushMixin } from '@/utils/appPushMixin.js'
 import { APP_PUSH_TYPES } from '@/utils/chatPush.js'
@@ -199,6 +206,7 @@ export default {
 			inviteIcon: getInviteIconUrl(),
 			// 是否使用模拟数据（开发测试用）
 			useMock: false,
+			oaTesting: false,
 			// 用户基本信息
 			// 包含：uid, nickname, avatar, role, phone 等
 			userInfo: {},
@@ -241,11 +249,8 @@ export default {
 		 * 优先级：profile.avatar > userInfo.avatar > 默认头像
 		 */
 		displayAvatar() {
-			return (
-				this.profile?.avatar ||
-				this.userInfo?.avatar ||
-				defaultAvatar
-			)
+			const raw = (this.profile && this.profile.avatar) || (this.userInfo && this.userInfo.avatar) || ''
+			return resolveCloudFileUrl(raw) || defaultAvatar
 		},
 		/**
 		 * 显示姓名
@@ -584,6 +589,38 @@ export default {
 		 * @param {String} url - 目标页面路径
 		 * 修改提示：可以在这里添加跳转前的验证逻辑，如登录检查、权限检查等
 		 */
+		async sendOaTest() {
+			if (!this.ensureLoginBeforeAction()) return
+			if (this.oaTesting) return
+			this.oaTesting = true
+			uni.showLoading({ title: '发送中', mask: true })
+			try {
+				const oa = uniCloud.importObject('wx-oa-notify', { customUI: true })
+				try {
+					await oa.syncMyOaBind()
+				} catch (e) {}
+				const res = await oa.testSendToMe({ scene: 'new_chat' })
+				uni.hideLoading()
+				const detail = res && res.data
+				const errText = detail && (detail.errmsg || detail.reason)
+					? `\n${detail.errcode || ''} ${detail.errmsg || detail.reason}`
+					: ''
+				uni.showModal({
+					title: res && res.code === 0 ? '已发送' : '未发送',
+					content: ((res && res.message) || '发送失败') + errText,
+					showCancel: false
+				})
+			} catch (e) {
+				uni.hideLoading()
+				uni.showModal({
+					title: '未发送',
+					content: (e && (e.message || e.errMsg)) || '发送失败',
+					showCancel: false
+				})
+			} finally {
+				this.oaTesting = false
+			}
+		},
 		goToPage(url) {
 			if (!url) return
 			if (!this.ensureLoginBeforeAction()) return

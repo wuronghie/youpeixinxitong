@@ -58,8 +58,9 @@ const _sfc_main = {
     };
   },
   methods: {
+    displayImageUrl: utils_imageConfig.displayImageUrl,
     async refreshData() {
-      common_vendor.index.__f__("log", "at pages-teacher/profile/index.vue:147", "[profile] 下拉刷新：重新加载资料");
+      common_vendor.index.__f__("log", "at pages-teacher/profile/index.vue:148", "[profile] 下拉刷新：重新加载资料");
       await this.loadProfile();
     },
     async loadProfile() {
@@ -119,7 +120,7 @@ const _sfc_main = {
                   }
                 });
               } catch (e) {
-                common_vendor.index.__f__("error", "at pages-teacher/profile/index.vue:212", "获取证书图片URL失败:", e);
+                common_vendor.index.__f__("error", "at pages-teacher/profile/index.vue:213", "获取证书图片URL失败:", e);
               }
             }
           }
@@ -129,7 +130,7 @@ const _sfc_main = {
           common_vendor.index.showToast({ title: res.message || "加载失败", icon: "none" });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-teacher/profile/index.vue:222", "教师主页加载失败:", error);
+        common_vendor.index.__f__("error", "at pages-teacher/profile/index.vue:223", "教师主页加载失败:", error);
         common_vendor.index.showToast({ title: "加载失败，请稍后再试", icon: "none" });
       } finally {
         this.loading = false;
@@ -168,7 +169,7 @@ const _sfc_main = {
 function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
   var _a, _b, _c;
   return common_vendor.e({
-    a: $data.profile.avatar || $data.defaultAvatar,
+    a: $options.displayImageUrl($data.profile.avatar, $data.defaultAvatar),
     b: common_vendor.t($data.profile.display_name || "教师"),
     c: $data.stats.totalReviews > 0
   }, $data.stats.totalReviews > 0 ? {
@@ -214,8 +215,8 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
       } : {}, {
         d: cert.image
       }, cert.image ? {
-        e: cert.image,
-        f: common_vendor.o(($event) => $options.previewImage(cert.image), idx)
+        e: $options.displayImageUrl(cert.image),
+        f: common_vendor.o(($event) => $options.previewImage($options.displayImageUrl(cert.image)), idx)
       } : {}, {
         g: idx
       });

@@ -115,6 +115,10 @@ const _sfc_main = {
     };
   },
   computed: {
+    displayAvatar() {
+      const raw = this.teacherProfile && this.teacherProfile.avatar || this.userInfo && this.userInfo.avatar || "";
+      return utils_imageConfig.resolveCloudFileUrl(raw) || this.defaultAvatarUrl;
+    },
     teacherStatusText() {
       const status = this.metrics.verificationStatus;
       return this.statusTextMap[status] || "";
@@ -180,7 +184,7 @@ const _sfc_main = {
       });
     },
     async refreshData() {
-      common_vendor.index.__f__("log", "at pages-teacher/user/index.vue:309", "[teacher-user-center] 下拉刷新：重新加载个人中心");
+      common_vendor.index.__f__("log", "at pages-teacher/user/index.vue:313", "[teacher-user-center] 下拉刷新：重新加载个人中心");
       await Promise.all([this.loadUserInfo(), this.loadInviteCode()]);
     },
     async loadData() {
@@ -215,7 +219,7 @@ const _sfc_main = {
           common_vendor.index.showToast({ title: res.message || "获取用户信息失败", icon: "none" });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:344", "加载用户信息失败:", error);
+        common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:348", "加载用户信息失败:", error);
         common_vendor.index.showToast({ title: "获取用户信息失败", icon: "none" });
       }
     },
@@ -257,6 +261,9 @@ const _sfc_main = {
           if (profile == null ? void 0 : profile.display_name) {
             this.userInfo.displayName = profile.display_name;
           }
+          if (profile == null ? void 0 : profile.avatar) {
+            this.userInfo.avatar = profile.avatar;
+          }
           const hasQualificationImage = Array.isArray(profile == null ? void 0 : profile.qualifications) && profile.qualifications.some((item) => item && item.image);
           const isFullTimeTeacher = (profile == null ? void 0 : profile.school) === "专职老师" || (profile == null ? void 0 : profile.school) === "专职老师（已毕业）";
           const gradesComplete = isFullTimeTeacher || (profile == null ? void 0 : profile.grades) && profile.grades.length > 0;
@@ -277,7 +284,7 @@ const _sfc_main = {
           };
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:418", "加载教师统计失败:", error);
+        common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:425", "加载教师统计失败:", error);
       }
     },
     applyInviteBind(data = {}) {
@@ -318,7 +325,7 @@ const _sfc_main = {
           this.applyInviteBind(res.data);
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:458", "加载邀请码失败:", error);
+        common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:465", "加载邀请码失败:", error);
       }
     },
     async copyInviteCode() {
@@ -346,7 +353,7 @@ const _sfc_main = {
           }
         });
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:486", "生成或复制邀请码失败:", error);
+        common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:493", "生成或复制邀请码失败:", error);
         common_vendor.index.showToast({ title: "生成邀请码失败，请稍后重试", icon: "none" });
       }
     },
@@ -399,7 +406,7 @@ const _sfc_main = {
           common_vendor.index.showToast({ title: res.message || "邀请码无效", icon: "none", duration: 3e3 });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:540", "填写邀请码失败:", error);
+        common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:547", "填写邀请码失败:", error);
         common_vendor.index.showToast({ title: error.message || "填写邀请码失败", icon: "none" });
       }
     },
@@ -448,7 +455,7 @@ const _sfc_main = {
                 });
               }
             } catch (error) {
-              common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:591", "注销账号失败:", error);
+              common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:598", "注销账号失败:", error);
               common_vendor.index.showToast({
                 title: "注销失败，请重试",
                 icon: "none"
@@ -467,7 +474,7 @@ if (!Array) {
 function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
   return common_vendor.e({
     a: common_vendor.t($options.greetText),
-    b: $data.userInfo.avatar || $data.defaultAvatarUrl,
+    b: $options.displayAvatar,
     c: common_vendor.t($data.userInfo.displayName),
     d: common_vendor.t($options.teacherStatusText || "待完善资料"),
     e: common_vendor.o(($event) => $options.goToPage("/pages-teacher/profile/edit")),

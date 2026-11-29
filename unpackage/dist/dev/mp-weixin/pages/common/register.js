@@ -114,8 +114,9 @@ const _sfc_main = {
     this.initPage();
   },
   methods: {
+    displayImageUrl: utils_imageConfig.displayImageUrl,
     async refreshData() {
-      common_vendor.index.__f__("log", "at pages/common/register.vue:277", "[register] 下拉刷新：重新加载资料");
+      common_vendor.index.__f__("log", "at pages/common/register.vue:278", "[register] 下拉刷新：重新加载资料");
       await this.initPage(true);
     },
     async initPage(fromPullDown = false) {
@@ -125,7 +126,7 @@ const _sfc_main = {
       try {
         await this.fetchProfile();
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/common/register.vue:287", "初始化家长资料失败:", error);
+        common_vendor.index.__f__("error", "at pages/common/register.vue:288", "初始化家长资料失败:", error);
       } finally {
         if (fromPullDown) {
           common_vendor.index.stopPullDownRefresh();
@@ -161,7 +162,7 @@ const _sfc_main = {
           };
           common_vendor.index.setStorageSync("userInfo", nextStored);
         } else {
-          common_vendor.index.__f__("warn", "at pages/common/register.vue:324", "获取用户信息失败，使用本地存储信息:", res.message);
+          common_vendor.index.__f__("warn", "at pages/common/register.vue:325", "获取用户信息失败，使用本地存储信息:", res.message);
           if (stored.uid) {
             this.fillFormFromProfile({
               nickname: stored.nickname || "",
@@ -173,7 +174,7 @@ const _sfc_main = {
           }
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/common/register.vue:337", "获取家长资料失败:", error);
+        common_vendor.index.__f__("error", "at pages/common/register.vue:338", "获取家长资料失败:", error);
         const stored2 = common_vendor.index.getStorageSync("userInfo") || {};
         if (stored2.uid) {
           this.fillFormFromProfile({
@@ -241,7 +242,7 @@ const _sfc_main = {
           if (bound)
             this.formData.phone = bound;
         } catch (e) {
-          common_vendor.index.__f__("warn", "at pages/common/register.vue:415", "[register] 读取已绑定手机号失败:", e);
+          common_vendor.index.__f__("warn", "at pages/common/register.vue:416", "[register] 读取已绑定手机号失败:", e);
         }
       }
     },
@@ -286,7 +287,7 @@ const _sfc_main = {
           common_vendor.index.showToast({ title: "上传失败", icon: "none" });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/common/register.vue:457", "上传头像失败:", error);
+        common_vendor.index.__f__("error", "at pages/common/register.vue:458", "上传头像失败:", error);
         common_vendor.index.showToast({ title: "上传失败，请稍后重试", icon: "none" });
       } finally {
         this.avatarUploading = false;
@@ -303,7 +304,7 @@ const _sfc_main = {
         const file = (_a = res.fileList) == null ? void 0 : _a[0];
         return (file == null ? void 0 : file.tempFileURL) || fileId;
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/common/register.vue:471", "获取临时链接失败:", error);
+        common_vendor.index.__f__("error", "at pages/common/register.vue:472", "获取临时链接失败:", error);
         return fileId;
       }
     },
@@ -335,7 +336,7 @@ const _sfc_main = {
           common_vendor.index.showToast({ title: "已授权，请确认号码", icon: "none" });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/common/register.vue:499", "[register] 获取本机号码失败:", error);
+        common_vendor.index.__f__("error", "at pages/common/register.vue:500", "[register] 获取本机号码失败:", error);
         common_vendor.index.showToast({ title: error && error.message || "获取手机号失败", icon: "none" });
       } finally {
         common_vendor.index.hideLoading();
@@ -396,7 +397,7 @@ const _sfc_main = {
         });
       } catch (error) {
         if (error.message && !error.message.includes("取消")) {
-          common_vendor.index.__f__("error", "at pages/common/register.vue:564", "选择位置失败:", error);
+          common_vendor.index.__f__("error", "at pages/common/register.vue:565", "选择位置失败:", error);
           common_vendor.index.showToast({
             title: error.message || "选择失败",
             icon: "none"
@@ -446,16 +447,16 @@ const _sfc_main = {
     },
     async submitForm() {
       if (!this.canEdit || this.isSubmitting) {
-        common_vendor.index.__f__("log", "at pages/common/register.vue:614", "[register] 保存被阻止:", { canEdit: this.canEdit, isSubmitting: this.isSubmitting });
+        common_vendor.index.__f__("log", "at pages/common/register.vue:615", "[register] 保存被阻止:", { canEdit: this.canEdit, isSubmitting: this.isSubmitting });
         return;
       }
       if (!this.validateForm()) {
-        common_vendor.index.__f__("log", "at pages/common/register.vue:618", "[register] 表单验证失败");
+        common_vendor.index.__f__("log", "at pages/common/register.vue:619", "[register] 表单验证失败");
         return;
       }
       try {
         this.isSubmitting = true;
-        common_vendor.index.__f__("log", "at pages/common/register.vue:623", "[register] 开始保存，payload:", {
+        common_vendor.index.__f__("log", "at pages/common/register.vue:624", "[register] 开始保存，payload:", {
           phone: this.formData.phone,
           student_name: this.formData.student_name,
           student_grade: this.formData.student_grade
@@ -484,16 +485,16 @@ const _sfc_main = {
           school_name: this.formData.school_name,
           extra_notes: this.formData.extra_notes
         };
-        common_vendor.index.__f__("log", "at pages/common/register.vue:657", "[register] 调用云函数 updateParentProfile");
+        common_vendor.index.__f__("log", "at pages/common/register.vue:658", "[register] 调用云函数 updateParentProfile");
         const userProfile = common_vendor.tr.importObject("user-profile", { customUI: true });
         const res = await userProfile.updateParentProfile(payload);
-        common_vendor.index.__f__("log", "at pages/common/register.vue:660", "[register] 云函数返回:", res);
+        common_vendor.index.__f__("log", "at pages/common/register.vue:661", "[register] 云函数返回:", res);
         if (res.code === 0) {
           try {
             const inviteCenter = common_vendor.tr.importObject("invite-center", { customUI: true });
             await inviteCenter.getMyInviteCode();
           } catch (e) {
-            common_vendor.index.__f__("error", "at pages/common/register.vue:668", "[register] 生成邀请码失败（忽略，不影响资料保存）:", e);
+            common_vendor.index.__f__("error", "at pages/common/register.vue:669", "[register] 生成邀请码失败（忽略，不影响资料保存）:", e);
           }
           const stored = common_vendor.index.getStorageSync("userInfo") || {};
           const parentInfo = {
@@ -522,7 +523,7 @@ const _sfc_main = {
             role: "parent"
           };
           common_vendor.index.setStorageSync("userInfo", nextStored);
-          common_vendor.index.__f__("log", "at pages/common/register.vue:699", "[register] 保存成功，已更新本地存储");
+          common_vendor.index.__f__("log", "at pages/common/register.vue:700", "[register] 保存成功，已更新本地存储");
           common_vendor.index.showToast({ title: "保存成功", icon: "success" });
           setTimeout(() => {
             const pages = getCurrentPages();
@@ -538,16 +539,16 @@ const _sfc_main = {
             }
           }, 1200);
         } else {
-          common_vendor.index.__f__("error", "at pages/common/register.vue:716", "[register] 保存失败:", res.message);
+          common_vendor.index.__f__("error", "at pages/common/register.vue:717", "[register] 保存失败:", res.message);
           common_vendor.index.showToast({ title: res.message || "保存失败", icon: "none", duration: 3e3 });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/common/register.vue:720", "[register] 保存家长资料异常:", error);
+        common_vendor.index.__f__("error", "at pages/common/register.vue:721", "[register] 保存家长资料异常:", error);
         const errorMsg = error.message || error.errMsg || "保存失败，请稍后再试";
         common_vendor.index.showToast({ title: errorMsg, icon: "none", duration: 3e3 });
       } finally {
         this.isSubmitting = false;
-        common_vendor.index.__f__("log", "at pages/common/register.vue:725", "[register] 保存流程结束，isSubmitting:", this.isSubmitting);
+        common_vendor.index.__f__("log", "at pages/common/register.vue:726", "[register] 保存流程结束，isSubmitting:", this.isSubmitting);
       }
     },
     goRolePage() {
@@ -557,7 +558,7 @@ const _sfc_main = {
 };
 function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
   return common_vendor.e({
-    a: $data.formData.avatar || $data.defaultAvatar,
+    a: $options.displayImageUrl($data.formData.avatar, $data.defaultAvatar),
     b: common_vendor.t($options.heroName),
     c: common_vendor.t($data.avatarUploading ? "上传中..." : "点击更换头像"),
     d: !$options.canEdit ? 1 : "",

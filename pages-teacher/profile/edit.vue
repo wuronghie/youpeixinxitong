@@ -7,7 +7,7 @@
 				<view class="form-row" :class="{ 'error-item': errors.avatar }" id="field-avatar" @click="chooseAvatar">
 					<text class="form-label">头像 <text class="req">*</text></text>
 					<view class="form-right">
-						<image class="avatar" :src="formData.avatar || defaultAvatar" mode="aspectFill"></image>
+						<image class="avatar" :src="displayImageUrl(formData.avatar, defaultAvatar)" mode="aspectFill"></image>
 						<text class="form-em">{{ avatarUploading ? '上传中...' : (formData.avatar ? '点击更换证件照' : '点击上传证件照') }}</text>
 					</view>
 				</view>
@@ -30,7 +30,18 @@
 
 				<view class="form-row" :class="{ 'error-item': errors.contact_mobile }" id="field-contact-mobile">
 					<text class="form-label">联系手机 <text class="req">*</text></text>
-					<input class="form-input" :class="{ 'error-input': errors.contact_mobile }" v-model="formData.contact_mobile" type="number" maxlength="11" placeholder="方便联系的手机号" placeholder-class="ph" @input="clearError('contact_mobile')" />
+					<view class="phone-side">
+						<input class="form-input" :class="{ 'error-input': errors.contact_mobile }" v-model="formData.contact_mobile" type="number" maxlength="11" :placeholder="hasBoundPhone ? '' : '授权后自动填写'" placeholder-class="ph" @input="clearError('contact_mobile')" />
+						<!-- #ifdef MP-WEIXIN -->
+						<button
+							v-if="!hasBoundPhone"
+							class="phone-btn"
+							open-type="getPhoneNumber"
+							:disabled="phoneBinding"
+							@getphonenumber="onGetPhoneNumber"
+						>授权填写</button>
+						<!-- #endif -->
+					</view>
 				</view>
 				<text v-if="errors.contact_mobile" class="error-text">{{ errors.contact_mobile }}</text>
 
@@ -183,7 +194,7 @@
 						<input class="form-input left" v-model.trim="q.name" placeholder="证书名称，例如：教师资格证" placeholder-class="ph" />
 						<input class="form-input left" v-model.trim="q.number" placeholder="证书编号（可选）" placeholder-class="ph" />
 						<view class="upload-box" @click="uploadQualificationImage(index)">
-							<image v-if="q.image" class="cert-img" :src="q.image" mode="aspectFit"></image>
+							<image v-if="q.image" class="cert-img" :src="displayImageUrl(q.image)" mode="aspectFit"></image>
 							<text v-else class="form-em">上传截图</text>
 							<text v-if="q.image" class="remove-img" @click.stop="removeQualificationImage(index)">删除图片</text>
 						</view>
@@ -214,13 +225,14 @@
 
 <script>
 import { mockTeachers, useMockData } from '@/utils/mockData.js'
-import { getDefaultAvatarUrl } from '@/utils/imageConfig.js'
+import { getDefaultAvatarUrl, displayImageUrl } from '@/utils/imageConfig.js'
 import { 
 	chooseLocation, 
 	openLocation, 
 	requestLocationPermission 
 } from '@/utils/location.js'
 import { wxCheckLocalImageBeforeUpload } from '../utils/wxContentSecurity.js'
+import { bindWeixinPhoneAndSync, refreshBoundPhone, isValidCnMobile } from '@/utils/wxPhone.js'
 
 const defaultAvatar = getDefaultAvatarUrl()
 
@@ -304,11 +316,15 @@ export default {
 			saving: false,
 			defaultAvatar,
 			avatarUploading: false,
+			phoneBinding: false,
 			qualificationUploading: false,
 			adminWechat: 'chen18148503231'
 		}
 	},
 	computed: {
+		hasBoundPhone() {
+			return isValidCnMobile(this.formData.contact_mobile)
+		},
 		isFullTimeTeacher() {
 			return this.isFullTimeTeacherSchool(this.formData.school)
 		},
@@ -321,6 +337,7 @@ export default {
 		this.loadProfile()
 	},
 	methods: {
+		displayImageUrl,
 		isFullTimeTeacherSchool(school) {
 			return school === '专职老师' || school === '专职老师（已毕业）'
 		},
@@ -470,8 +487,41 @@ export default {
 						qualifications: await this.processQualifications(p.qualifications || [])
 					}
 				}
+				await this.fillBoundPhoneIfEmpty()
 			} catch (error) {
 				console.error('加载教师资料失败:', error)
+			}
+		},
+		async fillBoundPhoneIfEmpty() {
+			if (isValidCnMobile(this.formData.contact_mobile)) return
+			try {
+				const bound = await refreshBoundPhone()
+				if (bound && !isValidCnMobile(this.formData.contact_mobile)) {
+					this.formData.contact_mobile = bound
+				}
+			} catch (e) {
+				console.warn('[teacher-profile] 读取已绑定手机号失败:', e)
+			}
+		},
+		async onGetPhoneNumber(e) {
+			if (this.phoneBinding) return
+			this.phoneBinding = true
+			try {
+				uni.showLoading({ title: '获取中...' })
+				const phone = await bindWeixinPhoneAndSync(e)
+				if (phone) {
+					this.formData.contact_mobile = phone
+					this.clearError('contact_mobile')
+					uni.showToast({ title: '已自动填入手机号', icon: 'success' })
+				} else {
+					uni.showToast({ title: '已授权，请确认号码', icon: 'none' })
+				}
+			} catch (error) {
+				console.error('[teacher-profile] 获取本机号码失败:', error)
+				uni.showToast({ title: (error && error.message) || '获取手机号失败', icon: 'none' })
+			} finally {
+				uni.hideLoading()
+				this.phoneBinding = false
 			}
 		},
 		resolveAvatarData(profileAvatar, userInfo = {}) {
@@ -1241,6 +1291,37 @@ export default {
 	text-align: right;
 	font-size: 28rpx;
 	color: #1F2329;
+}
+
+.phone-side {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 12rpx;
+}
+
+.phone-side .form-input {
+	flex: 1;
+}
+
+.phone-btn {
+	flex-shrink: 0;
+	margin: 0;
+	padding: 0 20rpx;
+	height: 56rpx;
+	line-height: 56rpx;
+	font-size: 22rpx;
+	font-weight: 600;
+	color: #2563EB;
+	background: #EEF3FF;
+	border-radius: 16rpx;
+	border: none;
+}
+
+.phone-btn::after {
+	border: none;
 }
 
 .form-input.left {

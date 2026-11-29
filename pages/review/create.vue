@@ -3,7 +3,7 @@
 		<view class="hero-card">
 			<image
 				class="hero-avatar"
-				:src="teacherInfo.avatar || defaultAvatarUrl"
+				:src="displayImageUrl(teacherInfo.avatar, defaultAvatarUrl)"
 				mode="aspectFill"
 			/>
 			<text class="hero-name">{{ teacherInfo.name || '教师' }}老师</text>
@@ -101,7 +101,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { mockTeachers, mockAppointments, useMockData } from '@/utils/mockData.js'
-import { getDefaultAvatarUrl } from '@/utils/imageConfig.js'
+import { getDefaultAvatarUrl, displayImageUrl } from '@/utils/imageConfig.js'
 
 const defaultAvatarUrl = getDefaultAvatarUrl()
 const tagOptions = ['讲解清晰', '耐心负责', '课堂有趣', '反馈及时', '备课充分', '专业度高', '善于引导', '课堂纪律好']

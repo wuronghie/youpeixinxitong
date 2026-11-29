@@ -4,6 +4,7 @@ const utils_mockData = require("../../utils/mockData.js");
 const utils_imageConfig = require("../../utils/imageConfig.js");
 const utils_location = require("../../utils/location.js");
 const pagesTeacher_utils_wxContentSecurity = require("../utils/wxContentSecurity.js");
+const utils_wxPhone = require("../../utils/wxPhone.js");
 const defaultAvatar = utils_imageConfig.getDefaultAvatarUrl();
 const _sfc_main = {
   name: "TeacherProfileEdit",
@@ -92,11 +93,15 @@ const _sfc_main = {
       saving: false,
       defaultAvatar,
       avatarUploading: false,
+      phoneBinding: false,
       qualificationUploading: false,
       adminWechat: "chen18148503231"
     };
   },
   computed: {
+    hasBoundPhone() {
+      return utils_wxPhone.isValidCnMobile(this.formData.contact_mobile);
+    },
     isFullTimeTeacher() {
       return this.isFullTimeTeacherSchool(this.formData.school);
     },
@@ -109,6 +114,7 @@ const _sfc_main = {
     this.loadProfile();
   },
   methods: {
+    displayImageUrl: utils_imageConfig.displayImageUrl,
     isFullTimeTeacherSchool(school) {
       return school === "专职老师" || school === "专职老师（已毕业）";
     },
@@ -154,10 +160,10 @@ const _sfc_main = {
           common_vendor.index.showToast({ title: "请先以教师身份登录", icon: "none" });
           return;
         }
-        common_vendor.index.__f__("log", "at pages-teacher/profile/edit.vue:374", "[编辑页面] 开始加载教师资料...");
+        common_vendor.index.__f__("log", "at pages-teacher/profile/edit.vue:391", "[编辑页面] 开始加载教师资料...");
         const teacherProfile = common_vendor.tr.importObject("teacher-profile", { customUI: true });
         const res = await teacherProfile.getProfile();
-        common_vendor.index.__f__("log", "at pages-teacher/profile/edit.vue:379", "[编辑页面] 获取资料结果:", {
+        common_vendor.index.__f__("log", "at pages-teacher/profile/edit.vue:396", "[编辑页面] 获取资料结果:", {
           code: res.code,
           hasData: !!res.data
         });
@@ -196,18 +202,18 @@ const _sfc_main = {
             missingFieldsText.push("资质证书截图");
           }
           if (missingFields.length > 0) {
-            common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:423", "========================================");
-            common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:424", "[编辑页面] ⚠️ 检测到缺失的必填字段");
-            common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:425", "缺失的字段:", missingFieldsText.join("、"));
-            common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:426", "当前值:");
-            common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:427", "  - 姓名:", p.display_name || "未设置");
-            common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:428", "  - 教学科目:", Array.isArray(p.subjects) ? `[${p.subjects.join(", ")}]` : "未设置");
-            common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:429", "  - 适合年级:", Array.isArray(p.grades) ? `[${p.grades.join(", ")}]` : "未设置");
-            common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:430", "  - 课时费:", p.hourly_rate || "0");
-            common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:431", "请填写以上必填字段后保存");
-            common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:432", "========================================");
+            common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:440", "========================================");
+            common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:441", "[编辑页面] ⚠️ 检测到缺失的必填字段");
+            common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:442", "缺失的字段:", missingFieldsText.join("、"));
+            common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:443", "当前值:");
+            common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:444", "  - 姓名:", p.display_name || "未设置");
+            common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:445", "  - 教学科目:", Array.isArray(p.subjects) ? `[${p.subjects.join(", ")}]` : "未设置");
+            common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:446", "  - 适合年级:", Array.isArray(p.grades) ? `[${p.grades.join(", ")}]` : "未设置");
+            common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:447", "  - 课时费:", p.hourly_rate || "0");
+            common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:448", "请填写以上必填字段后保存");
+            common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:449", "========================================");
           } else {
-            common_vendor.index.__f__("log", "at pages-teacher/profile/edit.vue:434", "[编辑页面] ✓ 所有必填字段已填写");
+            common_vendor.index.__f__("log", "at pages-teacher/profile/edit.vue:451", "[编辑页面] ✓ 所有必填字段已填写");
           }
           const resolvedAvatar = this.resolveAvatarData(p.avatar || "", userInfo);
           let avatarUrl = resolvedAvatar.avatar;
@@ -242,8 +248,43 @@ const _sfc_main = {
             qualifications: await this.processQualifications(p.qualifications || [])
           };
         }
+        await this.fillBoundPhoneIfEmpty();
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-teacher/profile/edit.vue:474", "加载教师资料失败:", error);
+        common_vendor.index.__f__("error", "at pages-teacher/profile/edit.vue:492", "加载教师资料失败:", error);
+      }
+    },
+    async fillBoundPhoneIfEmpty() {
+      if (utils_wxPhone.isValidCnMobile(this.formData.contact_mobile))
+        return;
+      try {
+        const bound = await utils_wxPhone.refreshBoundPhone();
+        if (bound && !utils_wxPhone.isValidCnMobile(this.formData.contact_mobile)) {
+          this.formData.contact_mobile = bound;
+        }
+      } catch (e) {
+        common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:503", "[teacher-profile] 读取已绑定手机号失败:", e);
+      }
+    },
+    async onGetPhoneNumber(e) {
+      if (this.phoneBinding)
+        return;
+      this.phoneBinding = true;
+      try {
+        common_vendor.index.showLoading({ title: "获取中..." });
+        const phone = await utils_wxPhone.bindWeixinPhoneAndSync(e);
+        if (phone) {
+          this.formData.contact_mobile = phone;
+          this.clearError("contact_mobile");
+          common_vendor.index.showToast({ title: "已自动填入手机号", icon: "success" });
+        } else {
+          common_vendor.index.showToast({ title: "已授权，请确认号码", icon: "none" });
+        }
+      } catch (error) {
+        common_vendor.index.__f__("error", "at pages-teacher/profile/edit.vue:520", "[teacher-profile] 获取本机号码失败:", error);
+        common_vendor.index.showToast({ title: error && error.message || "获取手机号失败", icon: "none" });
+      } finally {
+        common_vendor.index.hideLoading();
+        this.phoneBinding = false;
       }
     },
     resolveAvatarData(profileAvatar, userInfo = {}) {
@@ -312,7 +353,7 @@ const _sfc_main = {
           common_vendor.index.showToast({ title: "上传失败", icon: "none" });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-teacher/profile/edit.vue:541", "上传头像失败:", error);
+        common_vendor.index.__f__("error", "at pages-teacher/profile/edit.vue:591", "上传头像失败:", error);
         common_vendor.index.showToast({ title: "上传失败", icon: "none" });
       } finally {
         this.avatarUploading = false;
@@ -331,7 +372,7 @@ const _sfc_main = {
           return file.tempFileURL;
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-teacher/profile/edit.vue:560", "获取头像临时链接失败:", error);
+        common_vendor.index.__f__("error", "at pages-teacher/profile/edit.vue:610", "获取头像临时链接失败:", error);
       }
       return fileId;
     },
@@ -481,7 +522,7 @@ const _sfc_main = {
         });
       } catch (error) {
         if (error.message && !error.message.includes("取消")) {
-          common_vendor.index.__f__("error", "at pages-teacher/profile/edit.vue:713", "选择位置失败:", error);
+          common_vendor.index.__f__("error", "at pages-teacher/profile/edit.vue:763", "选择位置失败:", error);
           common_vendor.index.showToast({
             title: error.message || "选择失败",
             icon: "none"
@@ -556,7 +597,7 @@ const _sfc_main = {
               processedQ.image = tempUrl;
               processedQ.image_fileId = q.image;
             } catch (e) {
-              common_vendor.index.__f__("error", "at pages-teacher/profile/edit.vue:792", "获取证书图片URL失败:", e);
+              common_vendor.index.__f__("error", "at pages-teacher/profile/edit.vue:842", "获取证书图片URL失败:", e);
               processedQ.image = q.image;
               processedQ.image_fileId = q.image;
             }
@@ -665,7 +706,7 @@ const _sfc_main = {
           common_vendor.index.showToast({ title: "上传失败", icon: "none" });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-teacher/profile/edit.vue:897", "上传证书图片失败:", error);
+        common_vendor.index.__f__("error", "at pages-teacher/profile/edit.vue:947", "上传证书图片失败:", error);
         common_vendor.index.showToast({ title: "上传失败", icon: "none" });
       } finally {
         this.qualificationUploading = false;
@@ -780,17 +821,17 @@ const _sfc_main = {
         isValid = false;
       }
       if (!isValid) {
-        common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:1021", "========================================");
-        common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:1022", "[表单验证] ❌ 验证失败，以下字段未填写:");
+        common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:1071", "========================================");
+        common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:1072", "[表单验证] ❌ 验证失败，以下字段未填写:");
         missingFields.forEach((field, index) => {
-          common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:1024", `  ${index + 1}. ${field}`);
+          common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:1074", `  ${index + 1}. ${field}`);
         });
-        common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:1026", "当前表单值:");
-        common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:1027", "  - 姓名:", this.formData.name || "未填写");
-        common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:1028", "  - 教学科目:", this.formData.subjects.length > 0 ? `[${this.formData.subjects.join(", ")}]` : "未选择");
-        common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:1029", "  - 适合年级:", this.formData.grades.length > 0 ? `[${this.formData.grades.join(", ")}]` : "未选择");
-        common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:1030", "  - 课时费:", this.formData.hourly_rate || "0");
-        common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:1031", "========================================");
+        common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:1076", "当前表单值:");
+        common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:1077", "  - 姓名:", this.formData.name || "未填写");
+        common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:1078", "  - 教学科目:", this.formData.subjects.length > 0 ? `[${this.formData.subjects.join(", ")}]` : "未选择");
+        common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:1079", "  - 适合年级:", this.formData.grades.length > 0 ? `[${this.formData.grades.join(", ")}]` : "未选择");
+        common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:1080", "  - 课时费:", this.formData.hourly_rate || "0");
+        common_vendor.index.__f__("warn", "at pages-teacher/profile/edit.vue:1081", "========================================");
         if (firstErrorField) {
           this.scrollToError(firstErrorField);
         }
@@ -803,7 +844,7 @@ const _sfc_main = {
           });
         }
       } else {
-        common_vendor.index.__f__("log", "at pages-teacher/profile/edit.vue:1046", "[表单验证] ✓ 所有必填字段验证通过");
+        common_vendor.index.__f__("log", "at pages-teacher/profile/edit.vue:1096", "[表单验证] ✓ 所有必填字段验证通过");
       }
       return isValid;
     },
@@ -883,7 +924,7 @@ const _sfc_main = {
           common_vendor.index.showToast({ title: res.message || "保存失败", icon: "none" });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-teacher/profile/edit.vue:1134", "保存教师资料失败:", error);
+        common_vendor.index.__f__("error", "at pages-teacher/profile/edit.vue:1184", "保存教师资料失败:", error);
         common_vendor.index.showToast({ title: "保存失败，请稍后重试", icon: "none" });
       } finally {
         this.saving = false;
@@ -893,7 +934,7 @@ const _sfc_main = {
 };
 function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
   return common_vendor.e({
-    a: $data.formData.avatar || $data.defaultAvatar,
+    a: $options.displayImageUrl($data.formData.avatar, $data.defaultAvatar),
     b: common_vendor.t($data.avatarUploading ? "上传中..." : $data.formData.avatar ? "点击更换证件照" : "点击上传证件照"),
     c: $data.errors.avatar ? 1 : "",
     d: common_vendor.o((...args) => $options.chooseAvatar && $options.chooseAvatar(...args)),
@@ -921,35 +962,41 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
     s: common_vendor.t($data.errors.gender)
   } : {}, {
     t: $data.errors.contact_mobile ? 1 : "",
-    v: common_vendor.o([($event) => $data.formData.contact_mobile = $event.detail.value, ($event) => $options.clearError("contact_mobile")]),
-    w: $data.formData.contact_mobile,
-    x: $data.errors.contact_mobile ? 1 : "",
-    y: $data.errors.contact_mobile
-  }, $data.errors.contact_mobile ? {
-    z: common_vendor.t($data.errors.contact_mobile)
+    v: $options.hasBoundPhone ? "" : "授权后自动填写",
+    w: common_vendor.o([($event) => $data.formData.contact_mobile = $event.detail.value, ($event) => $options.clearError("contact_mobile")]),
+    x: $data.formData.contact_mobile,
+    y: !$options.hasBoundPhone
+  }, !$options.hasBoundPhone ? {
+    z: $data.phoneBinding,
+    A: common_vendor.o((...args) => $options.onGetPhoneNumber && $options.onGetPhoneNumber(...args))
   } : {}, {
-    A: $data.errors.hourly_rate ? 1 : "",
-    B: common_vendor.o([common_vendor.m(($event) => $data.formData.hourly_rate = $event.detail.value, {
+    B: $data.errors.contact_mobile ? 1 : "",
+    C: $data.errors.contact_mobile
+  }, $data.errors.contact_mobile ? {
+    D: common_vendor.t($data.errors.contact_mobile)
+  } : {}, {
+    E: $data.errors.hourly_rate ? 1 : "",
+    F: common_vendor.o([common_vendor.m(($event) => $data.formData.hourly_rate = $event.detail.value, {
       number: true
     }), ($event) => $options.clearError("hourly_rate")]),
-    C: $data.formData.hourly_rate,
-    D: $data.errors.hourly_rate ? 1 : "",
-    E: $data.errors.hourly_rate
+    G: $data.formData.hourly_rate,
+    H: $data.errors.hourly_rate ? 1 : "",
+    I: $data.errors.hourly_rate
   }, $data.errors.hourly_rate ? {
-    F: common_vendor.t($data.errors.hourly_rate)
+    J: common_vendor.t($data.errors.hourly_rate)
   } : {}, {
-    G: $data.errors.experience_years ? 1 : "",
-    H: common_vendor.o([common_vendor.m(($event) => $data.formData.experience_years = $event.detail.value, {
+    K: $data.errors.experience_years ? 1 : "",
+    L: common_vendor.o([common_vendor.m(($event) => $data.formData.experience_years = $event.detail.value, {
       number: true
     }), ($event) => $options.clearError("experience_years")]),
-    I: $data.formData.experience_years,
-    J: $data.errors.experience_years ? 1 : "",
-    K: $data.errors.experience_years
+    M: $data.formData.experience_years,
+    N: $data.errors.experience_years ? 1 : "",
+    O: $data.errors.experience_years
   }, $data.errors.experience_years ? {
-    L: common_vendor.t($data.errors.experience_years)
+    P: common_vendor.t($data.errors.experience_years)
   } : {}, {
-    M: $data.errors.name || $data.errors.avatar || $data.errors.gender || $data.errors.contact_mobile || $data.errors.hourly_rate || $data.errors.experience_years ? 1 : "",
-    N: common_vendor.f($data.subjectOptions, (subject, k0, i0) => {
+    Q: $data.errors.name || $data.errors.avatar || $data.errors.gender || $data.errors.contact_mobile || $data.errors.hourly_rate || $data.errors.experience_years ? 1 : "",
+    R: common_vendor.f($data.subjectOptions, (subject, k0, i0) => {
       return {
         a: common_vendor.t(subject.label),
         b: subject.value,
@@ -957,14 +1004,14 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
         d: common_vendor.o(($event) => $options.toggleSubject(subject.value), subject.value)
       };
     }),
-    O: $data.errors.subjects
+    S: $data.errors.subjects
   }, $data.errors.subjects ? {
-    P: common_vendor.t($data.errors.subjects)
+    T: common_vendor.t($data.errors.subjects)
   } : {}, {
-    Q: $data.errors.subjects ? 1 : "",
-    R: !$options.isFullTimeTeacher
+    U: $data.errors.subjects ? 1 : "",
+    V: !$options.isFullTimeTeacher
   }, !$options.isFullTimeTeacher ? common_vendor.e({
-    S: common_vendor.f($data.gradeOptions, (grade, k0, i0) => {
+    W: common_vendor.f($data.gradeOptions, (grade, k0, i0) => {
       return {
         a: common_vendor.t(grade),
         b: grade,
@@ -972,40 +1019,40 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
         d: common_vendor.o(($event) => $options.toggleGrade(grade), grade)
       };
     }),
-    T: $data.errors.grades
+    X: $data.errors.grades
   }, $data.errors.grades ? {
-    U: common_vendor.t($data.errors.grades)
+    Y: common_vendor.t($data.errors.grades)
   } : {}, {
-    V: $data.errors.grades ? 1 : ""
+    Z: $data.errors.grades ? 1 : ""
   }) : {}, {
-    W: $data.errors.introduction ? 1 : "",
-    X: common_vendor.o([common_vendor.m(($event) => $data.formData.introduction = $event.detail.value, {
+    aa: $data.errors.introduction ? 1 : "",
+    ab: common_vendor.o([common_vendor.m(($event) => $data.formData.introduction = $event.detail.value, {
       trim: true
     }), ($event) => $options.clearError("introduction")]),
-    Y: $data.formData.introduction,
-    Z: $data.errors.introduction
+    ac: $data.formData.introduction,
+    ad: $data.errors.introduction
   }, $data.errors.introduction ? {
-    aa: common_vendor.t($data.errors.introduction)
+    ae: common_vendor.t($data.errors.introduction)
   } : {}, {
-    ab: $data.errors.introduction ? 1 : "",
-    ac: common_vendor.t($options.getSchoolLabel($data.formData.school) || "请选择"),
-    ad: $data.schoolOptions,
-    ae: common_vendor.o((...args) => $options.onSchoolChange && $options.onSchoolChange(...args)),
-    af: common_vendor.t($options.getExperienceLabel($data.formData.experience) || "请选择"),
-    ag: $options.filteredExperienceOptions,
-    ah: common_vendor.o((...args) => $options.onExperienceChange && $options.onExperienceChange(...args)),
-    ai: common_vendor.t($data.formData.education.degree || "请选择"),
-    aj: $data.degreeOptions,
-    ak: common_vendor.o((...args) => $options.onDegreeChange && $options.onDegreeChange(...args)),
-    al: $data.formData.education.major,
-    am: common_vendor.o(common_vendor.m(($event) => $data.formData.education.major = $event.detail.value, {
+    af: $data.errors.introduction ? 1 : "",
+    ag: common_vendor.t($options.getSchoolLabel($data.formData.school) || "请选择"),
+    ah: $data.schoolOptions,
+    ai: common_vendor.o((...args) => $options.onSchoolChange && $options.onSchoolChange(...args)),
+    aj: common_vendor.t($options.getExperienceLabel($data.formData.experience) || "请选择"),
+    ak: $options.filteredExperienceOptions,
+    al: common_vendor.o((...args) => $options.onExperienceChange && $options.onExperienceChange(...args)),
+    am: common_vendor.t($data.formData.education.degree || "请选择"),
+    an: $data.degreeOptions,
+    ao: common_vendor.o((...args) => $options.onDegreeChange && $options.onDegreeChange(...args)),
+    ap: $data.formData.education.major,
+    aq: common_vendor.o(common_vendor.m(($event) => $data.formData.education.major = $event.detail.value, {
       trim: true
     })),
-    an: $data.formData.education.graduation_year,
-    ao: common_vendor.o(common_vendor.m(($event) => $data.formData.education.graduation_year = $event.detail.value, {
+    ar: $data.formData.education.graduation_year,
+    as: common_vendor.o(common_vendor.m(($event) => $data.formData.education.graduation_year = $event.detail.value, {
       number: true
     })),
-    ap: common_vendor.f($data.tagOptions, (tag, k0, i0) => {
+    at: common_vendor.f($data.tagOptions, (tag, k0, i0) => {
       return {
         a: common_vendor.t(tag.label),
         b: tag.value,
@@ -1013,10 +1060,10 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
         d: common_vendor.o(($event) => $options.toggleTag(tag.value), tag.value)
       };
     }),
-    aq: common_vendor.o((...args) => $options.addTeachingArea && $options.addTeachingArea(...args)),
-    ar: $data.formData.teaching_areas.length
+    av: common_vendor.o((...args) => $options.addTeachingArea && $options.addTeachingArea(...args)),
+    aw: $data.formData.teaching_areas.length
   }, $data.formData.teaching_areas.length ? {
-    as: common_vendor.f($data.formData.teaching_areas, (area, index, i0) => {
+    ax: common_vendor.f($data.formData.teaching_areas, (area, index, i0) => {
       return common_vendor.e({
         a: common_vendor.t($options.getAreaDisplay(area) || "点击选择地址"),
         b: common_vendor.o(($event) => $options.handleChooseLocation(index), index),
@@ -1032,19 +1079,19 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
         i: index
       });
     }),
-    at: $data.formData.teaching_areas.length > 1
+    ay: $data.formData.teaching_areas.length > 1
   } : {}, {
-    av: common_vendor.o((...args) => $options.addQualification && $options.addQualification(...args)),
-    aw: common_vendor.f($data.verificationLinks, (link, k0, i0) => {
+    az: common_vendor.o((...args) => $options.addQualification && $options.addQualification(...args)),
+    aA: common_vendor.f($data.verificationLinks, (link, k0, i0) => {
       return {
         a: common_vendor.t(link.title),
         b: link.url,
         c: common_vendor.o(($event) => $options.openVerificationLink(link), link.url)
       };
     }),
-    ax: $data.formData.qualifications.length
+    aB: $data.formData.qualifications.length
   }, $data.formData.qualifications.length ? {
-    ay: common_vendor.f($data.formData.qualifications, (q, index, i0) => {
+    aC: common_vendor.f($data.formData.qualifications, (q, index, i0) => {
       return common_vendor.e({
         a: q.name,
         b: common_vendor.o(common_vendor.m(($event) => q.name = $event.detail.value, {
@@ -1056,7 +1103,7 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
         }), index),
         e: q.image
       }, q.image ? {
-        f: q.image
+        f: $options.displayImageUrl(q.image)
       } : {}, {
         g: q.image
       }, q.image ? {
@@ -1068,16 +1115,16 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
       });
     })
   } : {}, {
-    az: $data.errors.qualifications
+    aD: $data.errors.qualifications
   }, $data.errors.qualifications ? {
-    aA: common_vendor.t($data.errors.qualifications)
+    aE: common_vendor.t($data.errors.qualifications)
   } : {}, {
-    aB: $data.errors.qualifications ? 1 : "",
-    aC: common_vendor.t($data.adminWechat),
-    aD: common_vendor.o((...args) => $options.copyAdminWechat && $options.copyAdminWechat(...args)),
-    aE: $data.scrollIntoView,
-    aF: $data.saving,
-    aG: common_vendor.o((...args) => $options.saveProfile && $options.saveProfile(...args))
+    aF: $data.errors.qualifications ? 1 : "",
+    aG: common_vendor.t($data.adminWechat),
+    aH: common_vendor.o((...args) => $options.copyAdminWechat && $options.copyAdminWechat(...args)),
+    aI: $data.scrollIntoView,
+    aJ: $data.saving,
+    aK: common_vendor.o((...args) => $options.saveProfile && $options.saveProfile(...args))
   });
 }
 const MiniProgramPage = /* @__PURE__ */ common_vendor._export_sfc(_sfc_main, [["render", _sfc_render], ["__scopeId", "data-v-1a0f7470"]]);

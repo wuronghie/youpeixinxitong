@@ -1,0 +1,1 @@
+import{c as e,o as r,i as o}from"./index-Cz3K4xwB.js";import{r as a}from"./subpackageRedirect.CNfcqYpt.js";import{_ as s}from"./_plugin-vue_export-helper.BCo6x5W8.js";const t=s({onLoad(e){a("/pages-biz/teacher/detail",e)}},[["render",function(a,s,t,i,n,p){const c=o;return r(),e(c)}]]);export{t as default};

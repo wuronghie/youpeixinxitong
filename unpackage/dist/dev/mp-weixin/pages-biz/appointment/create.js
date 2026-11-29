@@ -177,6 +177,7 @@ const _sfc_main = {
     pagesBiz_utils_appointmentTeacherPreview.clearAppointmentTeacherPreview();
   },
   methods: {
+    displayImageUrl: utils_imageConfig.displayImageUrl,
     setupDateRange() {
       const now = /* @__PURE__ */ new Date();
       let startDate = now;
@@ -264,7 +265,7 @@ const _sfc_main = {
         }
         throw new Error(res.message || "加载邀请信息失败");
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/appointment/create.vue:410", "加载试课邀请信息失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/appointment/create.vue:411", "加载试课邀请信息失败:", error);
         common_vendor.index.showToast({ title: error.message || "加载失败", icon: "none" });
         setTimeout(() => common_vendor.index.navigateBack(), 1500);
         return false;
@@ -281,7 +282,7 @@ const _sfc_main = {
           this.teacherUid = teacher.teacher_id || "";
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/appointment/create.vue:426", "自动获取教师失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/appointment/create.vue:427", "自动获取教师失败:", error);
       }
     },
     async loadTeacher() {
@@ -309,7 +310,7 @@ const _sfc_main = {
           throw new Error(res.message || "加载教师失败");
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/appointment/create.vue:453", "加载教师失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/appointment/create.vue:454", "加载教师失败:", error);
         if (!(previousInfo.display_name || previousInfo.name)) {
           common_vendor.index.showToast({ title: error.message || "加载教师失败", icon: "none" });
           throw error;
@@ -418,7 +419,7 @@ const _sfc_main = {
         });
       } catch (error) {
         if (error.message && !error.message.includes("取消")) {
-          common_vendor.index.__f__("error", "at pages-biz/appointment/create.vue:568", "选择位置失败:", error);
+          common_vendor.index.__f__("error", "at pages-biz/appointment/create.vue:569", "选择位置失败:", error);
           common_vendor.index.showToast({
             title: error.message || "选择失败",
             icon: "none"
@@ -522,7 +523,7 @@ const _sfc_main = {
           throw new Error(res.message || "预约失败");
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/appointment/create.vue:678", "预约失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/appointment/create.vue:679", "预约失败:", error);
         common_vendor.index.showToast({ title: error.message || "预约失败，请稍后再试", icon: "none" });
       } finally {
         this.isSubmitting = false;
@@ -534,7 +535,7 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
   return common_vendor.e({
     a: !$data.pageReady
   }, !$data.pageReady ? {} : common_vendor.e({
-    b: $data.teacherInfo.avatar || $data.defaultAvatarUrl,
+    b: $options.displayImageUrl($data.teacherInfo.avatar, $data.defaultAvatarUrl),
     c: common_vendor.t($options.teacherDisplayName),
     d: common_vendor.t($options.heroMetaText),
     e: common_vendor.t($data.formData.invite_id ? "老师已发出试课邀请，本页填写试课预约信息。" : "试课预约需由老师发起邀请。本页仅预约正式课程（2 小时）。"),

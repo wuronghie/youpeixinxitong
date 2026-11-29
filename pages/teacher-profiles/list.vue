@@ -34,7 +34,7 @@
 						<image 
 							v-if="item.avatar"
 							class="rounded mr-3"
-							:src="item.avatar"
+							:src="displayImageUrl(item.avatar)"
 							mode="aspectFill"
 							style="width: 120rpx;height: 120rpx;"
 						/>
@@ -95,6 +95,7 @@
 
 <script>
 import { enumConverter, filterToWhere } from '../../js_sdk/validator/teacher-profiles.js'
+import { displayImageUrl } from '@/utils/imageConfig.js'
 
 const dbCollectionName = 'teacher-profiles'
 const pageSize = 20
@@ -118,6 +119,7 @@ export default {
 		this.loadData()
 	},
 	methods: {
+		displayImageUrl,
 		getWhere() {
 			const query = this.query.trim()
 			if (!query) {

@@ -1,0 +1,1 @@
+import{c as o,o as r,i as e}from"./index-Cz3K4xwB.js";import{r as s}from"./subpackageRedirect.CNfcqYpt.js";import{_ as a}from"./_plugin-vue_export-helper.BCo6x5W8.js";const t=a({onLoad(o){s("/pages-biz/chat/conversation",o)}},[["render",function(s,a,t,n,i,p){const c=e;return r(),o(c)}]]);export{t as default};

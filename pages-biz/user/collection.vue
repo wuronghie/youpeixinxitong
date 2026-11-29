@@ -34,7 +34,7 @@
 						<view class="t-top">
 							<image
 								class="avatar"
-								:src="teacher.avatar || defaultAvatar"
+								:src="displayImageUrl(teacher.avatar, defaultAvatar)"
 								mode="aspectFill"
 							/>
 							<view class="t-main">
@@ -66,7 +66,7 @@
 <script>
 import { mockTeachers, useMockData } from '@/utils/mockData.js'
 import pullRefreshMixin from '@/utils/pullRefreshMixin.js'
-import { getDefaultAvatarUrl } from '@/utils/imageConfig.js'
+import { getDefaultAvatarUrl, displayImageUrl } from '@/utils/imageConfig.js'
 
 const defaultAvatar = getDefaultAvatarUrl()
 
@@ -91,6 +91,7 @@ export default {
 		this.refreshList()
 	},
 	methods: {
+		displayImageUrl,
 		async refreshData() {
 			console.log('[user-collection] 下拉刷新：重新加载收藏列表')
 			await this.refreshList()

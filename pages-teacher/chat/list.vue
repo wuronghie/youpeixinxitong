@@ -34,7 +34,7 @@
 				>
 					<image
 						class="avatar"
-						:src="item.avatar || defaultAvatarUrl"
+						:src="displayImageUrl(item.avatar, defaultAvatarUrl)"
 						mode="aspectFill"
 					/>
 					<view class="content">
@@ -70,7 +70,7 @@
 </template>
 
 <script>
-import { getDefaultAvatarUrl } from '@/utils/imageConfig.js'
+import { getDefaultAvatarUrl, displayImageUrl } from '@/utils/imageConfig.js'
 
 import card from '@/components/common/card.vue'
 import { mockConversations, useMockData } from '@/utils/mockData.js'
@@ -144,6 +144,7 @@ export default {
 		}
 	},
 	methods: {
+		displayImageUrl,
 		bindChatPush() {
 			if (this._onChatPush) return
 			this._onChatPush = (payload) => {

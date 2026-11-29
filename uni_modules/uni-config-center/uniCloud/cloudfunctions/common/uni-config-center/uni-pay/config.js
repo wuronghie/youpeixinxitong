@@ -4,9 +4,11 @@ module.exports = {
 	// 统一 - 支付回调地址,格式为 "服务空间ID":"URL化地址"
 	"notifyUrl": {
 		// 测试环境服务空间-支付回调地址
-		"mp-feefb659-358b-4c0f-938b-e3764472432b": "https://fc-mp-feefb659-358b-4c0f-938b-e3764472432b.next.bspapp.com/uni-pay-co",
+		// "mp-feefb659-358b-4c0f-938b-e3764472432b": "https://fc-mp-feefb659-358b-4c0f-938b-e3764472432b.next.bspapp.com/uni-pay-co",//阿里云
+		"env-00jy6xwsp3a5": "https://env-00jy6xwsp3a5.dev-hz.cloudbasefunction.cn/uni-pay-co",//支付宝云
 		// 线上环境服务空间-支付回调地址（如果只有一个服务空间，则只需要配置线上环境服务空间即可）
-		"mp-feefb659-358b-4c0f-938b-e3764472432b": "https://fc-mp-feefb659-358b-4c0f-938b-e3764472432b.next.bspapp.com/uni-pay-co",
+		// "mp-feefb659-358b-4c0f-938b-e3764472432b": "https://fc-mp-feefb659-358b-4c0f-938b-e3764472432b.next.bspapp.com/uni-pay-co",//阿里云
+		"env-00jy6xwsp3a5": "https://env-00jy6xwsp3a5.dev-hz.cloudbasefunction.cn/uni-pay-co",//支付宝云
 	},
 	"notifyKey": "5FB8417C5072CD73C267B5391872E6D4", // 跨云函数通信时的加密密钥，建议手动改下，不要使用默认的密钥，长度保持在32位即可
 	// 微信支付相关

@@ -83,6 +83,33 @@
 	font-size: 28rpx;
 	color: #1F2329;
 }
+.phone-side.data-v-1a0f7470 {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 12rpx;
+}
+.phone-side .form-input.data-v-1a0f7470 {
+	flex: 1;
+}
+.phone-btn.data-v-1a0f7470 {
+	flex-shrink: 0;
+	margin: 0;
+	padding: 0 20rpx;
+	height: 56rpx;
+	line-height: 56rpx;
+	font-size: 22rpx;
+	font-weight: 600;
+	color: #2563EB;
+	background: #EEF3FF;
+	border-radius: 16rpx;
+	border: none;
+}
+.phone-btn.data-v-1a0f7470::after {
+	border: none;
+}
 .form-input.left.data-v-1a0f7470 {
 	text-align: left;
 	width: 100%;

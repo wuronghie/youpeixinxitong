@@ -39,7 +39,7 @@
 				>
 					<image 
 						class="avatar" 
-						:src="item.avatar || defaultAvatarUrl" 
+						:src="displayImageUrl(item.avatar, defaultAvatarUrl)" 
 						mode="aspectFill"
 					/>
 					<view class="content">
@@ -78,7 +78,7 @@
 import { mockConversations, useMockData } from '@/utils/mockData.js'
 import ParentTabBar from '@/components/ParentTabBar.vue'
 import pullRefreshMixin from '@/utils/pullRefreshMixin.js'
-import { getDefaultAvatarUrl } from '@/utils/imageConfig.js'
+import { getDefaultAvatarUrl, displayImageUrl } from '@/utils/imageConfig.js'
 import { CHAT_POLL_ENABLED, CHAT_POLL_INTERVAL } from '@/utils/chatPoll.js'
 import { onChatPush, offChatPush } from '@/utils/chatPush.js'
 
@@ -160,6 +160,7 @@ export default {
 		this.unbindChatPush()
 	},
 	methods: {
+		displayImageUrl,
 		bindChatPush() {
 			if (this._onChatPush) {
 				console.log('[parent-chat-list] push 已绑定，跳过')

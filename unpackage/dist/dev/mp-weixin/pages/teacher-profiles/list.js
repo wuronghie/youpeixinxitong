@@ -1,5 +1,6 @@
 "use strict";
 const common_vendor = require("../../common/vendor.js");
+const utils_imageConfig = require("../../utils/imageConfig.js");
 const dbCollectionName = "teacher-profiles";
 const pageSize = 20;
 const pageCurrent = 1;
@@ -21,6 +22,7 @@ const _sfc_main = {
     this.loadData();
   },
   methods: {
+    displayImageUrl: utils_imageConfig.displayImageUrl,
     getWhere() {
       const query = this.query.trim();
       if (!query) {
@@ -68,7 +70,7 @@ const _sfc_main = {
         }
         this.hasMore = data.length === this.pageSize;
       }).catch((err) => {
-        common_vendor.index.__f__("error", "at pages/teacher-profiles/list.vue:173", "加载数据失败:", err);
+        common_vendor.index.__f__("error", "at pages/teacher-profiles/list.vue:175", "加载数据失败:", err);
         common_vendor.index.showToast({ title: "加载失败", icon: "none" });
       }).finally(() => {
         this.loading = false;
@@ -120,7 +122,7 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
       return common_vendor.e({
         a: item.avatar
       }, item.avatar ? {
-        b: item.avatar
+        b: $options.displayImageUrl(item.avatar)
       } : {}, {
         c: common_vendor.t(item.display_name || "-"),
         d: item.is_verified

@@ -25,6 +25,7 @@ const _sfc_main = {
     this.loadUserInfo();
   },
   methods: {
+    displayImageUrl: utils_imageConfig.displayImageUrl,
     async loadUserInfo() {
       var _a, _b;
       try {
@@ -39,7 +40,7 @@ const _sfc_main = {
           student_grade: this.userInfo.student_grade || ((_b = this.userInfo.parent_info) == null ? void 0 : _b.student_grade) || ""
         };
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/user/profile.vue:110", "加载失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/user/profile.vue:111", "加载失败:", error);
       }
     },
     chooseAvatar() {
@@ -79,7 +80,7 @@ const _sfc_main = {
           common_vendor.index.navigateBack();
         }, 1500);
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/user/profile.vue:152", "保存失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/user/profile.vue:153", "保存失败:", error);
         common_vendor.index.showToast({
           title: error.message || "保存失败",
           icon: "none"
@@ -90,7 +91,7 @@ const _sfc_main = {
 };
 function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
   return common_vendor.e({
-    a: $data.formData.avatar || $data.defaultAvatarUrl,
+    a: $options.displayImageUrl($data.formData.avatar, $data.defaultAvatarUrl),
     b: common_vendor.o((...args) => $options.chooseAvatar && $options.chooseAvatar(...args)),
     c: $data.formData.nickname,
     d: common_vendor.o(($event) => $data.formData.nickname = $event.detail.value),

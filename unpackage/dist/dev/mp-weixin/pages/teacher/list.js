@@ -325,6 +325,7 @@ const _sfc_main = {
     };
   },
   methods: {
+    displayImageUrl: utils_imageConfig.displayImageUrl,
     // 顶部筛选栏：切换下拉
     toggleDropdown(type) {
       this.activeDropdown = this.activeDropdown === type ? "" : type;
@@ -381,7 +382,7 @@ const _sfc_main = {
      * 功能：重新加载第一页数据
      */
     async refreshData() {
-      common_vendor.index.__f__("log", "at pages/teacher/list.vue:676", "[teacher-list] 下拉刷新：重新加载教师列表");
+      common_vendor.index.__f__("log", "at pages/teacher/list.vue:677", "[teacher-list] 下拉刷新：重新加载教师列表");
       await this.loadTeachers(true);
     },
     /**
@@ -473,7 +474,7 @@ const _sfc_main = {
           throw new Error(result.message || "加载教师失败");
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/teacher/list.vue:772", "加载教师失败:", error);
+        common_vendor.index.__f__("error", "at pages/teacher/list.vue:773", "加载教师失败:", error);
         common_vendor.index.showToast({ title: error.message || "加载失败", icon: "none" });
       } finally {
         this.isLoading = false;
@@ -647,7 +648,7 @@ const _sfc_main = {
           this.favoriteIds = [];
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/teacher/list.vue:939", "获取收藏状态失败:", error);
+        common_vendor.index.__f__("error", "at pages/teacher/list.vue:940", "获取收藏状态失败:", error);
       } finally {
         this.applyFavoriteStatus();
       }
@@ -723,7 +724,7 @@ const _sfc_main = {
           }
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/teacher/list.vue:1017", "操作收藏失败:", error);
+        common_vendor.index.__f__("error", "at pages/teacher/list.vue:1018", "操作收藏失败:", error);
         common_vendor.index.showToast({ title: "操作失败，请稍后再试", icon: "none" });
       }
     },
@@ -747,7 +748,7 @@ const _sfc_main = {
         },
         fail: (err) => {
           this._navigatingDetail = false;
-          common_vendor.index.__f__("warn", "at pages/teacher/list.vue:1040", "[teacher/list] navigateTo detail failed:", err && err.errMsg);
+          common_vendor.index.__f__("warn", "at pages/teacher/list.vue:1041", "[teacher/list] navigateTo detail failed:", err && err.errMsg);
           if (err && /timeout/i.test(err.errMsg || "")) {
             common_vendor.index.showToast({ title: "加载超时，请重试", icon: "none" });
           } else {
@@ -1079,7 +1080,7 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
       return common_vendor.e({
         a: teacher.is_favorited ? $data.favoriteFilledUrl : $data.favoriteEmptyUrl,
         b: common_vendor.o(($event) => $options.toggleFavorite(teacher), teacher._id),
-        c: teacher.avatar || $data.defaultAvatarUrl,
+        c: $options.displayImageUrl(teacher.avatar, $data.defaultAvatarUrl),
         d: common_vendor.t(teacher.display_name || teacher.name || "教师"),
         e: $options.teacherGenderText(teacher.gender)
       }, $options.teacherGenderText(teacher.gender) ? {

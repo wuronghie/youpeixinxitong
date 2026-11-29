@@ -1,0 +1,1 @@
+import{K as o}from"./index-Cz3K4xwB.js";function n(n,e){const t=Object.keys(e||{}).filter((o=>void 0!==e[o]&&null!==e[o]&&""!==e[o])).map((o=>`${encodeURIComponent(o)}=${encodeURIComponent(e[o])}`)).join("&");o({url:t?`${n}?${t}`:n})}export{n as r};

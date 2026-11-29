@@ -7,9 +7,9 @@
 
 		<view class="id-card">
 			<view class="id-top">
-				<image class="id-avatar" :src="userInfo.avatar || defaultAvatarUrl" mode="aspectFill"></image>
+				<image class="id-avatar" :src="displayAvatar" mode="aspectFill"></image>
 				<view class="id-meta">
-					<text class="id-name">{{ userInfo.displayName }}</text>
+					<text class="id-name">{{ displayNameText }}</text>
 					<text class="id-hint">教师 · {{ teacherStatusText || '待完善资料' }}</text>
 				</view>
 				<button class="me-edit" @click.stop="goToPage('/pages-teacher/profile/edit')">完善资料</button>
@@ -132,7 +132,18 @@ import { mockUserInfo, useMockData } from '@/utils/mockData.js'
 import { ensureLoggedIn, clearStoredAuth, setStoredUserInfo } from '@/utils/auth.js'
 import TeacherTabBar from '@/pages-teacher/components/TeacherTabBar.vue'
 import pullRefreshMixin from '@/utils/pullRefreshMixin.js'
-import { getDefaultAvatarUrl, getIconUrl, getInviteIconUrl } from '@/utils/imageConfig.js'
+import { getDefaultAvatarUrl, getIconUrl, getInviteIconUrl, resolveCloudFileUrl } from '@/utils/imageConfig.js'
+
+// 微信授权已不返回真实昵称，uni-id 会写入「微信用户」等占位值，展示时需过滤
+const PLACEHOLDER_NAMES = ['微信用户', '用户', '家长', '教师']
+
+function pickRealName(...candidates) {
+	for (const item of candidates) {
+		const name = String(item || '').trim()
+		if (name && !PLACEHOLDER_NAMES.includes(name)) return name
+	}
+	return ''
+}
 
 export default {
 	name: 'TeacherUserCenter',
@@ -244,6 +255,19 @@ export default {
 		}
 	},
 	computed: {
+		/**
+		 * 显示名称唯一来源：教师资料 display_name 优先，其次用户昵称。
+		 * 用 computed 而非在请求里互相赋值，避免两个并发请求谁后返回谁覆盖。
+		 */
+		displayNameText() {
+			const fromProfile = this.teacherProfile && this.teacherProfile.display_name
+			const fromUser = this.userInfo && (this.userInfo.displayName || this.userInfo.nickname)
+			return pickRealName(fromProfile, fromUser) || '教师'
+		},
+		displayAvatar() {
+			const raw = (this.teacherProfile && this.teacherProfile.avatar) || (this.userInfo && this.userInfo.avatar) || ''
+			return resolveCloudFileUrl(raw) || this.defaultAvatarUrl
+		},
 		teacherStatusText() {
 			const status = this.metrics.verificationStatus
 			return this.statusTextMap[status] || ''
@@ -349,7 +373,13 @@ export default {
 			const stored = uni.getStorageSync('userInfo') || {}
 			// 优先使用云函数返回的数据，如果没有则使用本地存储的数据
 			const nickname = data.nickname || data.wx_nickname || stored.nickname || stored.wx_nickname || ''
-			const displayName = data.teacher_info?.real_name || data.display_name || nickname || stored.displayName || '教师'
+			// 占位昵称（微信用户）不能作为显示名，否则会盖掉教师资料里的真实姓名
+			const displayName = pickRealName(
+				data.teacher_info?.real_name,
+				data.display_name,
+				nickname,
+				stored.displayName
+			) || '教师'
 			return {
 				displayName: displayName,
 				nickname: nickname || displayName, // 如果昵称为空，使用显示名称
@@ -378,11 +408,8 @@ export default {
 				if (res.code === 0 && res.data) {
 					const { profile, metrics } = res.data
 					this.teacherProfile = profile || {}
-					
-					// 优先使用教师资料中的 display_name 更新显示名称（如果存在且不为空）
-					if (profile?.display_name) {
-						this.userInfo.displayName = profile.display_name
-					}
+					// 不再回写 userInfo.displayName / avatar：展示层由 computed 统一取值，
+					// 否则会与并发的 loadUserInfo 互相覆盖，导致名称来回切换
 					
 					// 判断资料是否完善：检查必填字段
 					const hasQualificationImage = Array.isArray(profile?.qualifications) && profile.qualifications.some(item => item && item.image)

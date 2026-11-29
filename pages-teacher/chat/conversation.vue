@@ -6,6 +6,10 @@
 		</view>
 
 		<template v-else>
+		<view v-if="conversationId && !useMock" class="peer-status">
+			<view class="peer-dot" :class="{ 'peer-dot-on': peerOnline }"></view>
+			<text class="peer-status-text">{{ peerOnline ? '对方在线' : '对方离线' }}</text>
+		</view>
 		<!-- 消息列表 -->
 		<scroll-view
 			scroll-y
@@ -85,7 +89,7 @@
 						<template v-if="item.data.sender_role !== currentUserRole">
 							<image
 								class="message-avatar"
-								:src="otherUserInfo.avatar || defaultAvatarUrl"
+								:src="displayImageUrl(otherUserInfo.avatar, defaultAvatarUrl)"
 								mode="aspectFill"
 							/>
 							<view class="message-content-wrapper">
@@ -103,7 +107,7 @@
 							</view>
 							<image
 								class="message-avatar"
-								:src="currentUserInfo.avatar || defaultAvatarUrl"
+								:src="displayImageUrl(currentUserInfo.avatar, defaultAvatarUrl)"
 								mode="aspectFill"
 							/>
 						</template>
@@ -218,7 +222,7 @@
 </template>
 
 <script>
-import { getDefaultAvatarUrl } from '@/utils/imageConfig.js'
+import { getDefaultAvatarUrl, displayImageUrl } from '@/utils/imageConfig.js'
 
 import { mockMessages, useMockData } from '@/utils/mockData.js'
 import pullRefreshMixin from '@/utils/pullRefreshMixin.js'
@@ -266,6 +270,8 @@ export default {
 			},
 			isInitialized: false, // 标记是否已初始化完成
 			pollTimer: null,
+			presenceTimer: null,
+			peerOnline: false,
 			pollInterval: CHAT_POLL_INTERVAL.conversation,
 			initPromise: null, // 保存初始化 Promise
 			// 老师端自身课时费（元/小时），用于计算信息费 = 课时费 × 2
@@ -407,6 +413,7 @@ export default {
 			this.loadNewMessages()
 			this.loadTrialInviteStatuses()
 			this.startPolling()
+			this.startPresence()
 			this.bindChatPush()
 		} else {
 			console.warn('[teacher-chat] onShow 未绑定 push', {
@@ -418,13 +425,16 @@ export default {
 	},
 	onHide() {
 		this.stopPolling()
+		this.stopPresence()
 		this.unbindChatPush()
 	},
 	onUnload() {
 		this.stopPolling()
+		this.stopPresence()
 		this.unbindChatPush()
 	},
 	methods: {
+		displayImageUrl,
 		bindChatPush() {
 			if (this._onChatPush) return
 			this._onChatPush = (payload) => {
@@ -451,6 +461,34 @@ export default {
 				offAppPush(this._onAppointmentPush)
 				this._onAppointmentPush = null
 			}
+		},
+		startPresence() {
+			this.stopPresence(false)
+			if (this.useMock || !this.conversationId) return
+			this.reportPresence(true)
+			this.presenceTimer = setInterval(() => {
+				this.reportPresence(true)
+			}, 20000)
+		},
+		stopPresence(clearRemote = true) {
+			if (this.presenceTimer) {
+				clearInterval(this.presenceTimer)
+				this.presenceTimer = null
+			}
+			if (clearRemote) this.reportPresence(false)
+		},
+		async reportPresence(active) {
+			if (!this.conversationId || this.useMock) return
+			try {
+				const chatSend = uniCloud.importObject('chat-send', { customUI: true })
+				const res = await chatSend.touchViewing({
+					conversation_id: this.conversationId,
+					active
+				})
+				if (active && res && res.code === 0 && res.data) {
+					this.peerOnline = !!res.data.peer_online
+				}
+			} catch (e) {}
 		},
 		startPolling() {
 			this.stopPolling()
@@ -1434,6 +1472,31 @@ export default {
 	display: flex;
 	flex-direction: column;
 	height: 100vh;
+}
+
+.peer-status {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 56rpx;
+	background: #F7F7F7;
+}
+
+.peer-dot {
+	width: 14rpx;
+	height: 14rpx;
+	border-radius: 50%;
+	background: #C0C4CC;
+	margin-right: 10rpx;
+}
+
+.peer-dot-on {
+	background: #22C55E;
+}
+
+.peer-status-text {
+	font-size: 22rpx;
+	color: #8B919C;
 }
 
 .conversation-loading {

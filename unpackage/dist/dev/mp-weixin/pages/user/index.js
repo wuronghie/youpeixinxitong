@@ -20,6 +20,7 @@ const _sfc_main = {
       inviteIcon: utils_imageConfig.getInviteIconUrl(),
       // 是否使用模拟数据（开发测试用）
       useMock: false,
+      oaTesting: false,
       // 用户基本信息
       // 包含：uid, nickname, avatar, role, phone 等
       userInfo: {},
@@ -71,8 +72,8 @@ const _sfc_main = {
      * 优先级：profile.avatar > userInfo.avatar > 默认头像
      */
     displayAvatar() {
-      var _a, _b;
-      return ((_a = this.profile) == null ? void 0 : _a.avatar) || ((_b = this.userInfo) == null ? void 0 : _b.avatar) || defaultAvatar;
+      const raw = this.profile && this.profile.avatar || this.userInfo && this.userInfo.avatar || "";
+      return utils_imageConfig.resolveCloudFileUrl(raw) || defaultAvatar;
     },
     /**
      * 显示姓名
@@ -244,7 +245,7 @@ const _sfc_main = {
       try {
         await Promise.all([this.loadUserProfile(), this.loadOverview()]);
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/user/index.vue:421", "初始化家长个人中心失败:", error);
+        common_vendor.index.__f__("error", "at pages/user/index.vue:426", "初始化家长个人中心失败:", error);
       } finally {
         if (fromPullDown) {
           common_vendor.index.stopPullDownRefresh();
@@ -292,7 +293,7 @@ const _sfc_main = {
           this.applyInviteBind(res.data);
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/user/index.vue:468", "加载邀请码失败:", error);
+        common_vendor.index.__f__("error", "at pages/user/index.vue:473", "加载邀请码失败:", error);
       }
     },
     /**
@@ -339,7 +340,7 @@ const _sfc_main = {
           }
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/user/index.vue:515", "加载用户信息失败:", error);
+        common_vendor.index.__f__("error", "at pages/user/index.vue:520", "加载用户信息失败:", error);
       }
     },
     /**
@@ -390,7 +391,7 @@ const _sfc_main = {
           });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/user/index.vue:566", "加载概览数据失败:", error);
+        common_vendor.index.__f__("error", "at pages/user/index.vue:571", "加载概览数据失败:", error);
       }
     },
     /**
@@ -412,6 +413,40 @@ const _sfc_main = {
      * @param {String} url - 目标页面路径
      * 修改提示：可以在这里添加跳转前的验证逻辑，如登录检查、权限检查等
      */
+    async sendOaTest() {
+      if (!this.ensureLoginBeforeAction())
+        return;
+      if (this.oaTesting)
+        return;
+      this.oaTesting = true;
+      common_vendor.index.showLoading({ title: "发送中", mask: true });
+      try {
+        const oa = common_vendor.tr.importObject("wx-oa-notify", { customUI: true });
+        try {
+          await oa.syncMyOaBind();
+        } catch (e) {
+        }
+        const res = await oa.testSendToMe({ scene: "new_chat" });
+        common_vendor.index.hideLoading();
+        const detail = res && res.data;
+        const errText = detail && (detail.errmsg || detail.reason) ? `
+${detail.errcode || ""} ${detail.errmsg || detail.reason}` : "";
+        common_vendor.index.showModal({
+          title: res && res.code === 0 ? "已发送" : "未发送",
+          content: (res && res.message || "发送失败") + errText,
+          showCancel: false
+        });
+      } catch (e) {
+        common_vendor.index.hideLoading();
+        common_vendor.index.showModal({
+          title: "未发送",
+          content: e && (e.message || e.errMsg) || "发送失败",
+          showCancel: false
+        });
+      } finally {
+        this.oaTesting = false;
+      }
+    },
     goToPage(url) {
       if (!url)
         return;
@@ -490,7 +525,7 @@ const _sfc_main = {
           }
         });
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/user/index.vue:662", "生成或复制邀请码失败:", error);
+        common_vendor.index.__f__("error", "at pages/user/index.vue:699", "生成或复制邀请码失败:", error);
         common_vendor.index.showToast({ title: "生成邀请码失败，请稍后重试", icon: "none" });
       }
     },
@@ -537,13 +572,13 @@ const _sfc_main = {
           common_vendor.index.showToast({ title: "邀请码格式不正确", icon: "none" });
           return;
         }
-        common_vendor.index.__f__("log", "at pages/user/index.vue:709", "[user-index] 开始绑定邀请码:", {
+        common_vendor.index.__f__("log", "at pages/user/index.vue:746", "[user-index] 开始绑定邀请码:", {
           inviteCode,
           userInfo: common_vendor.index.getStorageSync("userInfo") || {}
         });
         const inviteCenter = common_vendor.tr.importObject("invite-center", { customUI: true });
         const res = await inviteCenter.acceptInvite({ invite_code: inviteCode });
-        common_vendor.index.__f__("log", "at pages/user/index.vue:717", "[user-index] 绑定邀请码返回结果:", res);
+        common_vendor.index.__f__("log", "at pages/user/index.vue:754", "[user-index] 绑定邀请码返回结果:", res);
         if (res.code === 0) {
           this.applyInviteBind({
             bound: true,
@@ -554,7 +589,7 @@ const _sfc_main = {
           common_vendor.index.showToast({ title: res.message || "邀请码无效", icon: "none", duration: 3e3 });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/user/index.vue:729", "填写邀请码失败:", error);
+        common_vendor.index.__f__("error", "at pages/user/index.vue:766", "填写邀请码失败:", error);
         common_vendor.index.showToast({ title: error.message || "填写邀请码失败", icon: "none" });
       }
     },
@@ -608,7 +643,7 @@ const _sfc_main = {
                 });
               }
             } catch (error) {
-              common_vendor.index.__f__("error", "at pages/user/index.vue:786", "注销账号失败:", error);
+              common_vendor.index.__f__("error", "at pages/user/index.vue:823", "注销账号失败:", error);
               common_vendor.index.showToast({
                 title: "注销失败，请重试",
                 icon: "none"
@@ -675,17 +710,19 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
   } : {}, {
     F: common_vendor.o((...args) => $options.openInviteInput && $options.openInviteInput(...args)),
     G: common_vendor.o(($event) => $options.goToPage("/pages/common/follow-oa")),
-    H: $data.overview.unreadMessages > 0
+    H: common_vendor.t($data.oaTesting ? "发送中" : "发送"),
+    I: common_vendor.o((...args) => $options.sendOaTest && $options.sendOaTest(...args)),
+    J: $data.overview.unreadMessages > 0
   }, $data.overview.unreadMessages > 0 ? {
-    I: common_vendor.t($data.overview.unreadMessages > 99 ? "99+" : $data.overview.unreadMessages)
+    K: common_vendor.t($data.overview.unreadMessages > 99 ? "99+" : $data.overview.unreadMessages)
   } : {}, {
-    J: common_vendor.o(($event) => $options.goToPage("/pages-biz/user/messages")),
-    K: common_vendor.t($data.adminWechat),
-    L: common_vendor.o((...args) => $options.contactService && $options.contactService(...args)),
-    M: common_vendor.o((...args) => $options.handleLogout && $options.handleLogout(...args)),
-    N: common_vendor.o((...args) => $options.handleDeleteAccount && $options.handleDeleteAccount(...args))
+    L: common_vendor.o(($event) => $options.goToPage("/pages-biz/user/messages")),
+    M: common_vendor.t($data.adminWechat),
+    N: common_vendor.o((...args) => $options.contactService && $options.contactService(...args)),
+    O: common_vendor.o((...args) => $options.handleLogout && $options.handleLogout(...args)),
+    P: common_vendor.o((...args) => $options.handleDeleteAccount && $options.handleDeleteAccount(...args))
   }) : {}, {
-    O: common_vendor.p({
+    Q: common_vendor.p({
       current: "user"
     })
   });

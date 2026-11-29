@@ -7,7 +7,7 @@
 
 		<template v-else>
 			<view class="hero">
-				<image class="hero-avatar" :src="teacherInfo.avatar || defaultAvatarUrl" mode="aspectFill"></image>
+				<image class="hero-avatar" :src="displayImageUrl(teacherInfo.avatar, defaultAvatarUrl)" mode="aspectFill"></image>
 				<view class="hero-main">
 					<text class="hero-name">{{ teacherDisplayName }}</text>
 					<text class="hero-meta">{{ heroMetaText }}</text>
@@ -138,7 +138,7 @@
 </template>
 
 <script>
-import { getDefaultAvatarUrl } from '@/utils/imageConfig.js'
+import { getDefaultAvatarUrl, displayImageUrl } from '@/utils/imageConfig.js'
 import {
 	readAppointmentTeacherPreview,
 	clearAppointmentTeacherPreview,
@@ -320,6 +320,7 @@ export default {
 		clearAppointmentTeacherPreview()
 	},
 	methods: {
+		displayImageUrl,
 		setupDateRange() {
 			const now = new Date()
 			let startDate = now

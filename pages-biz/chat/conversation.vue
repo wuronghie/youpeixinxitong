@@ -1,5 +1,9 @@
 <template>
 	<view class="conversation-page">
+		<view v-if="conversationId && !useMock" class="peer-status">
+			<view class="peer-dot" :class="{ 'peer-dot-on': peerOnline }"></view>
+			<text class="peer-status-text">{{ peerOnline ? '对方在线' : '对方离线' }}</text>
+		</view>
 		<scroll-view
 			class="message-scroll"
 			scroll-y
@@ -70,7 +74,7 @@
 						<template v-if="item.data.sender_role !== currentUserRole">
 							<image
 								class="message-avatar"
-								:src="otherAvatar"
+								:src="displayImageUrl(otherAvatar, defaultAvatarUrl)"
 								mode="aspectFill"
 							/>
 							<view class="message-content-wrapper">
@@ -87,7 +91,7 @@
 							</view>
 							<image
 								class="message-avatar"
-								:src="currentUserInfo.avatar || defaultAvatarUrl"
+								:src="displayImageUrl(currentUserInfo.avatar, defaultAvatarUrl)"
 								mode="aspectFill"
 							/>
 						</template>
@@ -141,7 +145,7 @@
 <script>
 import { mockMessages, useMockData } from '@/utils/mockData.js'
 import pullRefreshMixin from '@/utils/pullRefreshMixin.js'
-import { getDefaultAvatarUrl } from '@/utils/imageConfig.js'
+import { getDefaultAvatarUrl, displayImageUrl } from '@/utils/imageConfig.js'
 import { saveAppointmentTeacherPreview } from '../utils/appointmentTeacherPreview.js'
 import { CHAT_POLL_ENABLED, CHAT_POLL_INTERVAL } from '@/utils/chatPoll.js'
 import { onChatPush, offChatPush, refreshChatBadge, onAppPush, offAppPush, APP_PUSH_TYPES } from '@/utils/chatPush.js'
@@ -188,7 +192,9 @@ export default {
 				hasMore: true
 			},
 			isInitialized: false, // 标记是否已初始化完成
-			initPromise: null // 保存初始化 Promise
+			initPromise: null, // 保存初始化 Promise
+			peerOnline: false,
+			presenceTimer: null
 		}
 	},
 	computed: {
@@ -287,6 +293,7 @@ export default {
 			this.loadNewMessages()
 			this.loadTrialInviteStatuses()
 			this.startPolling()
+			this.startPresence()
 			this.bindChatPush()
 		} else {
 			console.warn('[parent-chat] onShow 未绑定 push', {
@@ -299,11 +306,13 @@ export default {
 	onHide() {
 		// 页面隐藏时停止轮询
 		this.stopPolling()
+		this.stopPresence()
 		this.unbindChatPush()
 	},
 	onUnload() {
 		// 页面卸载时清理定时器
 		this.stopPolling()
+		this.stopPresence()
 		this.unbindChatPush()
 		if (this.refreshTipTimer) {
 			clearTimeout(this.refreshTipTimer)
@@ -311,6 +320,7 @@ export default {
 		}
 	},
 		methods: {
+		displayImageUrl,
 		bindChatPush() {
 			if (this._onChatPush) {
 				console.log('[parent-chat] push 已绑定，跳过')
@@ -346,6 +356,34 @@ export default {
 		/**
 		 * 启动消息轮询
 		 */
+		startPresence() {
+			this.stopPresence(false)
+			if (this.useMock || !this.conversationId) return
+			this.reportPresence(true)
+			this.presenceTimer = setInterval(() => {
+				this.reportPresence(true)
+			}, 20000)
+		},
+		stopPresence(clearRemote = true) {
+			if (this.presenceTimer) {
+				clearInterval(this.presenceTimer)
+				this.presenceTimer = null
+			}
+			if (clearRemote) this.reportPresence(false)
+		},
+		async reportPresence(active) {
+			if (!this.conversationId || this.useMock) return
+			try {
+				const chatSend = uniCloud.importObject('chat-send', { customUI: true })
+				const res = await chatSend.touchViewing({
+					conversation_id: this.conversationId,
+					active
+				})
+				if (active && res && res.code === 0 && res.data) {
+					this.peerOnline = !!res.data.peer_online
+				}
+			} catch (e) {}
+		},
 		startPolling() {
 			// 如果已有定时器，先清除
 			this.stopPolling()
@@ -1064,6 +1102,31 @@ export default {
 	display: flex;
 	flex-direction: column;
 	height: 100vh;
+}
+
+.peer-status {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 56rpx;
+	background: #F7F7F7;
+}
+
+.peer-dot {
+	width: 14rpx;
+	height: 14rpx;
+	border-radius: 50%;
+	background: #C0C4CC;
+	margin-right: 10rpx;
+}
+
+.peer-dot-on {
+	background: #22C55E;
+}
+
+.peer-status-text {
+	font-size: 22rpx;
+	color: #8B919C;
 }
 
 .message-scroll {

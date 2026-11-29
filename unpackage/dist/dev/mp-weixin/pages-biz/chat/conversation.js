@@ -49,8 +49,10 @@ const _sfc_main = {
       },
       isInitialized: false,
       // 标记是否已初始化完成
-      initPromise: null
+      initPromise: null,
       // 保存初始化 Promise
+      peerOnline: false,
+      presenceTimer: null
     };
   },
   computed: {
@@ -138,13 +140,14 @@ const _sfc_main = {
       await this.initPromise;
     }
     if (this.isInitialized && this.conversationId && !this.useMock) {
-      common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:286", "[parent-chat] onShow 就绪，绑定 push，conversationId=", this.conversationId);
+      common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:292", "[parent-chat] onShow 就绪，绑定 push，conversationId=", this.conversationId);
       this.loadNewMessages();
       this.loadTrialInviteStatuses();
       this.startPolling();
+      this.startPresence();
       this.bindChatPush();
     } else {
-      common_vendor.index.__f__("warn", "at pages-biz/chat/conversation.vue:292", "[parent-chat] onShow 未绑定 push", {
+      common_vendor.index.__f__("warn", "at pages-biz/chat/conversation.vue:299", "[parent-chat] onShow 未绑定 push", {
         isInitialized: this.isInitialized,
         conversationId: this.conversationId,
         useMock: this.useMock
@@ -153,10 +156,12 @@ const _sfc_main = {
   },
   onHide() {
     this.stopPolling();
+    this.stopPresence();
     this.unbindChatPush();
   },
   onUnload() {
     this.stopPolling();
+    this.stopPresence();
     this.unbindChatPush();
     if (this.refreshTipTimer) {
       clearTimeout(this.refreshTipTimer);
@@ -164,17 +169,18 @@ const _sfc_main = {
     }
   },
   methods: {
+    displayImageUrl: utils_imageConfig.displayImageUrl,
     bindChatPush() {
       if (this._onChatPush) {
-        common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:316", "[parent-chat] push 已绑定，跳过");
+        common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:326", "[parent-chat] push 已绑定，跳过");
         return;
       }
       this._onChatPush = (payload) => {
-        common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:320", "[parent-chat] 收到 push，准备拉增量", payload, "当前会话=", this.conversationId);
+        common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:330", "[parent-chat] 收到 push，准备拉增量", payload, "当前会话=", this.conversationId);
         if (!this.conversationId)
           return;
         if (payload && payload.conversation_id && payload.conversation_id !== this.conversationId) {
-          common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:323", "[parent-chat] 非本会话 push，忽略");
+          common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:333", "[parent-chat] 非本会话 push，忽略");
           return;
         }
         this.loadNewMessages();
@@ -185,7 +191,7 @@ const _sfc_main = {
         this.loadTrialInviteStatuses();
       };
       utils_chatPush.onAppPush(utils_chatPush.APP_PUSH_TYPES.APPOINTMENT_UPDATE, this._onAppointmentPush);
-      common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:334", "[parent-chat] 已订阅 chat:push");
+      common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:344", "[parent-chat] 已订阅 chat:push");
     },
     unbindChatPush() {
       if (!this._onChatPush)
@@ -196,11 +202,43 @@ const _sfc_main = {
         utils_chatPush.offAppPush(this._onAppointmentPush);
         this._onAppointmentPush = null;
       }
-      common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:344", "[parent-chat] 已取消订阅 chat:push");
+      common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:354", "[parent-chat] 已取消订阅 chat:push");
     },
     /**
      * 启动消息轮询
      */
+    startPresence() {
+      this.stopPresence(false);
+      if (this.useMock || !this.conversationId)
+        return;
+      this.reportPresence(true);
+      this.presenceTimer = setInterval(() => {
+        this.reportPresence(true);
+      }, 2e4);
+    },
+    stopPresence(clearRemote = true) {
+      if (this.presenceTimer) {
+        clearInterval(this.presenceTimer);
+        this.presenceTimer = null;
+      }
+      if (clearRemote)
+        this.reportPresence(false);
+    },
+    async reportPresence(active) {
+      if (!this.conversationId || this.useMock)
+        return;
+      try {
+        const chatSend = common_vendor.tr.importObject("chat-send", { customUI: true });
+        const res = await chatSend.touchViewing({
+          conversation_id: this.conversationId,
+          active
+        });
+        if (active && res && res.code === 0 && res.data) {
+          this.peerOnline = !!res.data.peer_online;
+        }
+      } catch (e) {
+      }
+    },
     startPolling() {
       this.stopPolling();
       return;
@@ -215,7 +253,7 @@ const _sfc_main = {
       }
     },
     async refreshData() {
-      common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:375", "[chat-conversation] 下拉刷新：重新加载消息");
+      common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:413", "[chat-conversation] 下拉刷新：重新加载消息");
       await this.refreshMessages();
     },
     async initConversation() {
@@ -236,7 +274,7 @@ const _sfc_main = {
                 common_vendor.index.showToast({ title: res.message || "获取会话失败", icon: "none" });
               }
             } catch (error) {
-              common_vendor.index.__f__("error", "at pages-biz/chat/conversation.vue:395", "获取会话失败:", error);
+              common_vendor.index.__f__("error", "at pages-biz/chat/conversation.vue:433", "获取会话失败:", error);
               common_vendor.index.showToast({ title: "获取会话失败", icon: "none" });
             }
           } else {
@@ -303,7 +341,7 @@ const _sfc_main = {
           }
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/chat/conversation.vue:459", "加载用户信息失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/chat/conversation.vue:497", "加载用户信息失败:", error);
       }
     },
     async refreshMessages() {
@@ -323,19 +361,19 @@ const _sfc_main = {
         return;
       }
       if (this.loading || this.sending) {
-        common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:480", "[parent-chat] loadNewMessages 跳过：loading/sending", this.loading, this.sending);
+        common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:518", "[parent-chat] loadNewMessages 跳过：loading/sending", this.loading, this.sending);
         return;
       }
       try {
         const chatSend = common_vendor.tr.importObject("chat-send", { customUI: true });
         const sinceTime = this.messages.length ? Number(this.messages[this.messages.length - 1].send_time || 0) : 0;
-        common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:489", "[parent-chat] loadNewMessages since=", sinceTime);
+        common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:527", "[parent-chat] loadNewMessages since=", sinceTime);
         const res = await chatSend.pollUpdates({
           mode: "conversation",
           conversation_id: this.conversationId,
           since_time: sinceTime
         });
-        common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:495", "[parent-chat] loadNewMessages 结果=", res && res.code, "条数=", res && res.data && (res.data.messages || []).length);
+        common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:533", "[parent-chat] loadNewMessages 结果=", res && res.code, "条数=", res && res.data && (res.data.messages || []).length);
         if (res.code !== 0 || !res.data) {
           return;
         }
@@ -375,7 +413,7 @@ const _sfc_main = {
         }
         this.loadTrialInviteStatuses();
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/chat/conversation.vue:542", "加载新消息失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/chat/conversation.vue:580", "加载新消息失败:", error);
         if (this.messages.length === 0) {
           await this.refreshMessages();
         }
@@ -413,7 +451,7 @@ const _sfc_main = {
         await Promise.all([this.refreshConversationInfo(), this.refreshMessages()]);
         this.showRefreshTipWithText("刷新完成");
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/chat/conversation.vue:579", "刷新失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/chat/conversation.vue:617", "刷新失败:", error);
         common_vendor.index.showToast({ title: "刷新失败，请稍后再试", icon: "none" });
         this.showRefreshTipWithText("刷新失败");
       } finally {
@@ -459,7 +497,7 @@ const _sfc_main = {
           }
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/chat/conversation.vue:623", "刷新会话信息失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/chat/conversation.vue:661", "刷新会话信息失败:", error);
       }
     },
     async fetchMessages({ page = 1, reset = false, prepend = false } = {}) {
@@ -517,7 +555,7 @@ const _sfc_main = {
           common_vendor.index.showToast({ title: res.message || "消息加载失败", icon: "none" });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/chat/conversation.vue:687", "加载消息失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/chat/conversation.vue:725", "加载消息失败:", error);
         common_vendor.index.showToast({ title: "加载失败，请稍后再试", icon: "none" });
       } finally {
         this.loading = false;
@@ -536,7 +574,7 @@ const _sfc_main = {
           await this.fetchMessages({ page: 1, reset: true });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/chat/conversation.vue:704", "通过预约加载消息失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/chat/conversation.vue:742", "通过预约加载消息失败:", error);
       }
     },
     async sendMessage() {
@@ -567,14 +605,14 @@ const _sfc_main = {
           message_type: "text",
           content
         });
-        common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:737", "[parent-chat] send 返回=", res);
-        common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:738", "[parent-chat] push 调试=", res.data && res.data.push);
+        common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:775", "[parent-chat] send 返回=", res);
+        common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:776", "[parent-chat] push 调试=", res.data && res.data.push);
         if (res.code === 0) {
           const pushInfo = res.data && res.data.push || {};
           if (pushInfo.error || !(pushInfo.cids && pushInfo.cids.length)) {
-            common_vendor.index.__f__("warn", "at pages-biz/chat/conversation.vue:742", "[parent-chat] 推送可能未成功送达对方:", pushInfo);
+            common_vendor.index.__f__("warn", "at pages-biz/chat/conversation.vue:780", "[parent-chat] 推送可能未成功送达对方:", pushInfo);
           } else {
-            common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:744", "[parent-chat] 已触发推送 → receiver=", res.data.receiver_id, "cids=", pushInfo.cids);
+            common_vendor.index.__f__("log", "at pages-biz/chat/conversation.vue:782", "[parent-chat] 已触发推送 → receiver=", res.data.receiver_id, "cids=", pushInfo.cids);
           }
           const index = this.messages.findIndex((msg) => msg.message_id === tempMsg.message_id);
           if (index !== -1) {
@@ -588,7 +626,7 @@ const _sfc_main = {
           this.rollbackTempMessage(tempMsg.message_id, res.message);
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/chat/conversation.vue:758", "发送消息失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/chat/conversation.vue:796", "发送消息失败:", error);
         this.rollbackTempMessage(tempMsg.message_id);
       } finally {
         this.sending = false;
@@ -820,7 +858,7 @@ const _sfc_main = {
               }];
             }
           } catch (e) {
-            common_vendor.index.__f__("warn", "at pages-biz/chat/conversation.vue:973", "[chat-conversation] 加载试课邀请状态失败:", inviteId, e);
+            common_vendor.index.__f__("warn", "at pages-biz/chat/conversation.vue:1011", "[chat-conversation] 加载试课邀请状态失败:", inviteId, e);
           }
           return [inviteId, this.trialInviteStatusMap[inviteId] || { status: "" }];
         }));
@@ -830,7 +868,7 @@ const _sfc_main = {
         });
         this.trialInviteStatusMap = nextMap;
       } catch (e) {
-        common_vendor.index.__f__("warn", "at pages-biz/chat/conversation.vue:983", "[chat-conversation] 批量加载试课邀请状态失败:", e);
+        common_vendor.index.__f__("warn", "at pages-biz/chat/conversation.vue:1021", "[chat-conversation] 批量加载试课邀请状态失败:", e);
       }
     },
     goPayTrialFee() {
@@ -897,7 +935,7 @@ const _sfc_main = {
             common_vendor.index.showToast({ title: "已不通过", icon: "success" });
             setTimeout(() => this.loadNewMessages(), 500);
           } catch (e) {
-            common_vendor.index.__f__("error", "at pages-biz/chat/conversation.vue:1047", "拒绝试课邀请失败:", e);
+            common_vendor.index.__f__("error", "at pages-biz/chat/conversation.vue:1085", "拒绝试课邀请失败:", e);
             common_vendor.index.showToast({ title: "操作失败，请稍后再试", icon: "none" });
           } finally {
             const next = { ...this.rejectingInviteIds };
@@ -911,12 +949,17 @@ const _sfc_main = {
 };
 function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
   return common_vendor.e({
-    a: $data.pagination.hasMore && !$data.loadingMore
+    a: $data.conversationId && !$data.useMock
+  }, $data.conversationId && !$data.useMock ? {
+    b: $data.peerOnline ? 1 : "",
+    c: common_vendor.t($data.peerOnline ? "对方在线" : "对方离线")
+  } : {}, {
+    d: $data.pagination.hasMore && !$data.loadingMore
   }, $data.pagination.hasMore && !$data.loadingMore ? {
-    b: common_vendor.o((...args) => $options.loadHistory && $options.loadHistory(...args))
+    e: common_vendor.o((...args) => $options.loadHistory && $options.loadHistory(...args))
   } : $data.loadingMore ? {} : {}, {
-    c: $data.loadingMore,
-    d: common_vendor.f($options.formattedMessages, (item, k0, i0) => {
+    f: $data.loadingMore,
+    g: common_vendor.f($options.formattedMessages, (item, k0, i0) => {
       return common_vendor.e({
         a: item.type === "time"
       }, item.type === "time" ? {
@@ -957,11 +1000,11 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
       }) : common_vendor.e({
         A: item.data.sender_role !== $data.currentUserRole
       }, item.data.sender_role !== $data.currentUserRole ? {
-        B: $options.otherAvatar,
+        B: $options.displayImageUrl($options.otherAvatar, $data.defaultAvatarUrl),
         C: common_vendor.t(item.data.content)
       } : {
         D: common_vendor.t(item.data.content),
-        E: $data.currentUserInfo.avatar || $data.defaultAvatarUrl
+        E: $options.displayImageUrl($data.currentUserInfo.avatar, $data.defaultAvatarUrl)
       }, {
         F: item.data.sender_role === $data.currentUserRole ? 1 : ""
       }), {
@@ -972,24 +1015,24 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
         H: item.id
       });
     }),
-    e: !$options.formattedMessages.length && !$data.loading
+    h: !$options.formattedMessages.length && !$data.loading
   }, !$options.formattedMessages.length && !$data.loading ? {} : {}, {
-    f: $data.scrollIntoView,
-    g: common_vendor.o((...args) => $options.handleScroll && $options.handleScroll(...args)),
-    h: $options.needPayTrialFee
+    i: $data.scrollIntoView,
+    j: common_vendor.o((...args) => $options.handleScroll && $options.handleScroll(...args)),
+    k: $options.needPayTrialFee
   }, $options.needPayTrialFee ? {
-    i: common_vendor.o((...args) => $options.goPayTrialFee && $options.goPayTrialFee(...args))
+    l: common_vendor.o((...args) => $options.goPayTrialFee && $options.goPayTrialFee(...args))
   } : {}, {
-    j: $options.needWaitForTeacherReply
+    m: $options.needWaitForTeacherReply
   }, $options.needWaitForTeacherReply ? {} : {}, {
-    k: $options.needWaitForTeacherReply ? "请等待老师回复..." : "发送消息（300字内）",
-    l: common_vendor.o((...args) => $options.sendMessage && $options.sendMessage(...args)),
-    m: $data.sending || $options.needWaitForTeacherReply,
-    n: $data.inputText,
-    o: common_vendor.o(($event) => $data.inputText = $event.detail.value),
-    p: common_vendor.t($data.sending ? "发送中" : "发送"),
-    q: $options.canSendMessage ? 1 : "",
-    r: common_vendor.o((...args) => $options.sendMessage && $options.sendMessage(...args))
+    n: $options.needWaitForTeacherReply ? "请等待老师回复..." : "发送消息（300字内）",
+    o: common_vendor.o((...args) => $options.sendMessage && $options.sendMessage(...args)),
+    p: $data.sending || $options.needWaitForTeacherReply,
+    q: $data.inputText,
+    r: common_vendor.o(($event) => $data.inputText = $event.detail.value),
+    s: common_vendor.t($data.sending ? "发送中" : "发送"),
+    t: $options.canSendMessage ? 1 : "",
+    v: common_vendor.o((...args) => $options.sendMessage && $options.sendMessage(...args))
   });
 }
 const MiniProgramPage = /* @__PURE__ */ common_vendor._export_sfc(_sfc_main, [["render", _sfc_render], ["__scopeId", "data-v-46f15878"]]);
