@@ -13,6 +13,11 @@
 				:info-fee-amount="infoFeeAmount"
 			/>
 
+			<trial-settlement-card
+				:settlement="appointment.settlement || null"
+				role="teacher"
+			/>
+
 			<view v-if="showWaitingParentPay" class="wait-card">
 				<text class="wait-title">{{ isTrialCourse ? '等待家长支付试课费' : '等待家长支付课程费' }}</text>
 				<text class="wait-desc">家长完成支付后，您才可以进行上课/下课打卡。</text>
@@ -128,6 +133,7 @@
 import AttendanceClockCard from '@/pages-teacher/components/AttendanceClockCard.vue'
 import AppointmentBasicCard from '@/pages-teacher/components/AppointmentBasicCard.vue'
 import AppointmentFeeCard from '@/pages-teacher/components/AppointmentFeeCard.vue'
+import TrialSettlementCard from '@/components/TrialSettlementCard.vue'
 import { mockAppointments, useMockData } from '@/utils/mockData.js'
 import { createAndPayWithUniPay, payExistingOrderWithUniPay } from '../utils/payment.js'
 import { createAppPushMixin } from '@/utils/appPushMixin.js'
@@ -145,7 +151,8 @@ export default {
 	components: {
 		AttendanceClockCard,
 		AppointmentBasicCard,
-		AppointmentFeeCard
+		AppointmentFeeCard,
+		TrialSettlementCard
 	},
 	data() {
 		return {
@@ -214,6 +221,13 @@ export default {
 			return ['confirmed', 'pending_confirm', 'pending_payment', 'in_progress'].includes(apt.status)
 		},
 		statusTip() {
+			const apt = this.appointment || {}
+			// 试课结果：按教师角色给结论，不套用家长的退款口径
+			if (apt.status === 'completed' && apt.course_type === 'trial' && apt.trial_result) {
+				return apt.trial_result === 'fail'
+					? '试课不满意：您获得 70% 课酬，信息费已退回，聊天权限已关闭'
+					: '试课成功：试课费已全额结算给您'
+			}
 			const map = {
 				pending_payment: '等待家长支付课程费用',
 				pending_confirm: '家长已提交预约，请确认或拒绝',
@@ -633,7 +647,7 @@ export default {
 						// 直接使用现有订单进行支付
 						uni.showModal({
 							title: '支付信息费',
-							content: `支付${this.infoFeeAmount}元信息费（= 课时费 ¥${this.teacherHourlyRate || (this.appointment && this.appointment.hourly_rate) || 0} × 2，一节 2 小时）后可开启与家长的聊天。\n信息费由平台收取，试课成功或失败均不退回。`,
+							content: `支付${this.infoFeeAmount}元信息费（= 课时费 ¥${this.teacherHourlyRate || (this.appointment && this.appointment.hourly_rate) || 0} × 2，一节 2 小时）后可开启与家长的聊天。\n试课成功后信息费归平台收取；试课不满意则信息费全额退回给您，聊天权限关闭。`,
 							success: async (res) => {
 								if (!res.confirm) return
 								await this.payWithExistingOrder(pendingOrder.order_no)
@@ -648,7 +662,7 @@ export default {
 			
 			uni.showModal({
 				title: '支付信息费',
-				content: `支付${this.infoFeeAmount}元信息费（= 课时费 ¥${this.teacherHourlyRate || (this.appointment && this.appointment.hourly_rate) || 0} × 2，一节 2 小时）后可开启与家长的聊天。\n信息费由平台收取，试课成功或失败均不退回。`,
+				content: `支付${this.infoFeeAmount}元信息费（= 课时费 ¥${this.teacherHourlyRate || (this.appointment && this.appointment.hourly_rate) || 0} × 2，一节 2 小时）后可开启与家长的聊天。\n试课成功后信息费归平台收取；试课不满意则信息费全额退回给您，聊天权限关闭。`,
 				success: async (res) => {
 					if (!res.confirm) return
 					

@@ -87,6 +87,10 @@
 	font-size: 26rpx;
 	color: #5C6370;
 	line-height: 1.7;
+	/* 保留自我介绍中的换行，长串数字/链接强制折行 */
+	white-space: pre-wrap;
+	word-break: break-word;
+	overflow-wrap: break-word;
 }
 .intro.muted.data-v-c0c69757 {
 	color: #8B919C;

@@ -84,6 +84,24 @@ module.exports = {
    * @param {Number} params.page 页码
    * @param {Number} params.pageSize 每页数量
    */
+  /**
+   * 系统消息未读数（家长端角标用，不做聚合、不做列表查询）
+   */
+  async getUnreadCount() {
+    const db = uniCloud.database()
+    const _ = db.command
+    try {
+      const user_id = await resolveUserId(this, 'parent')
+      const res = await db.collection(COLLECTION)
+        .where({ user_id, user_role: _.in(['parent', null]), is_read: false })
+        .count()
+      return success({ unread: res.total || 0 }, 'ok')
+    } catch (e) {
+      console.error('[user-message] 获取未读数失败', e)
+      return error(e.message || '获取未读数失败')
+    }
+  },
+
   async getList(params = {}) {
     const db = uniCloud.database()
     const _ = db.command

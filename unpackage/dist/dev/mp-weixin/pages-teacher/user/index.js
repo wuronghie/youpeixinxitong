@@ -4,6 +4,9 @@ const utils_mockData = require("../../utils/mockData.js");
 const utils_auth = require("../../utils/auth.js");
 const utils_pullRefreshMixin = require("../../utils/pullRefreshMixin.js");
 const utils_imageConfig = require("../../utils/imageConfig.js");
+const utils_coupons = require("../../utils/coupons.js");
+const utils_badges = require("../../utils/badges.js");
+const utils_displayName = require("../../utils/displayName.js");
 const TeacherTabBar = () => "../components/TeacherTabBar.js";
 const _sfc_main = {
   name: "TeacherUserCenter",
@@ -77,7 +80,8 @@ const _sfc_main = {
           title: "我的优惠券",
           desc: "支付信息费时可抵扣使用",
           icon: utils_imageConfig.getIconUrl("wallet.png"),
-          url: "/pages-teacher/coupon/list"
+          url: "/pages-teacher/coupon/list",
+          dot: "coupon"
         },
         {
           title: "评价管理",
@@ -95,7 +99,8 @@ const _sfc_main = {
           title: "系统消息",
           desc: "查看平台通知和审核结果",
           icon: utils_imageConfig.getIconUrl("bell.png"),
-          url: "/pages-teacher/user/messages"
+          url: "/pages-teacher/user/messages",
+          dot: "system"
         }
       ],
       serviceIcon: utils_imageConfig.getIconUrl("chat.png"),
@@ -111,10 +116,22 @@ const _sfc_main = {
         verified: "已认证"
       },
       useMock: false,
-      loading: false
+      loading: false,
+      // 「我的」页红点：系统通知未读、优惠券新到账
+      badgeSystem: 0,
+      badgeCoupon: 0
     };
   },
   computed: {
+    /**
+     * 显示名称唯一来源：教师资料 display_name 优先，其次用户昵称。
+     * 用 computed 而非在请求里互相赋值，避免两个并发请求谁后返回谁覆盖。
+     */
+    displayNameText() {
+      const fromProfile = this.teacherProfile && this.teacherProfile.display_name;
+      const fromUser = this.userInfo && (this.userInfo.displayName || this.userInfo.nickname);
+      return utils_displayName.pickRealName(fromProfile, fromUser) || "教师";
+    },
     displayAvatar() {
       const raw = this.teacherProfile && this.teacherProfile.avatar || this.userInfo && this.userInfo.avatar || "";
       return utils_imageConfig.resolveCloudFileUrl(raw) || this.defaultAvatarUrl;
@@ -148,9 +165,35 @@ const _sfc_main = {
     if (!utils_auth.ensureLoggedIn("teacher")) {
       return;
     }
+    const cached = utils_badges.getBadges();
+    this.badgeSystem = cached.system;
+    this.badgeCoupon = cached.coupon;
+    this.bindBadges();
+    utils_badges.refreshBadges({ role: "teacher", force: true }).catch(() => {
+    });
     this.loadData();
   },
+  onUnload() {
+    if (this._onBadges) {
+      utils_badges.offBadges(this._onBadges);
+      this._onBadges = null;
+    }
+  },
   methods: {
+    bindBadges() {
+      if (this._onBadges)
+        return;
+      this._onBadges = (snapshot) => {
+        this.badgeSystem = Math.max(0, Number(snapshot.system) || 0);
+        this.badgeCoupon = Math.max(0, Number(snapshot.coupon) || 0);
+      };
+      utils_badges.onBadges(this._onBadges);
+    },
+    menuDot(item) {
+      if (!item || !item.dot)
+        return false;
+      return item.dot === "coupon" ? this.badgeCoupon > 0 : this.badgeSystem > 0;
+    },
     contactService() {
       const wechat = this.adminWechat;
       if (!wechat) {
@@ -184,7 +227,7 @@ const _sfc_main = {
       });
     },
     async refreshData() {
-      common_vendor.index.__f__("log", "at pages-teacher/user/index.vue:313", "[teacher-user-center] 下拉刷新：重新加载个人中心");
+      common_vendor.index.__f__("log", "at pages-teacher/user/index.vue:354", "[teacher-user-center] 下拉刷新：重新加载个人中心");
       await Promise.all([this.loadUserInfo(), this.loadInviteCode()]);
     },
     async loadData() {
@@ -219,7 +262,7 @@ const _sfc_main = {
           common_vendor.index.showToast({ title: res.message || "获取用户信息失败", icon: "none" });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:348", "加载用户信息失败:", error);
+        common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:389", "加载用户信息失败:", error);
         common_vendor.index.showToast({ title: "获取用户信息失败", icon: "none" });
       }
     },
@@ -227,7 +270,12 @@ const _sfc_main = {
       var _a;
       const stored = common_vendor.index.getStorageSync("userInfo") || {};
       const nickname = data.nickname || data.wx_nickname || stored.nickname || stored.wx_nickname || "";
-      const displayName = ((_a = data.teacher_info) == null ? void 0 : _a.real_name) || data.display_name || nickname || stored.displayName || "教师";
+      const displayName = utils_displayName.pickRealName(
+        (_a = data.teacher_info) == null ? void 0 : _a.real_name,
+        data.display_name,
+        nickname,
+        stored.displayName
+      ) || "教师";
       return {
         displayName,
         nickname: nickname || displayName,
@@ -258,12 +306,6 @@ const _sfc_main = {
         if (res.code === 0 && res.data) {
           const { profile, metrics } = res.data;
           this.teacherProfile = profile || {};
-          if (profile == null ? void 0 : profile.display_name) {
-            this.userInfo.displayName = profile.display_name;
-          }
-          if (profile == null ? void 0 : profile.avatar) {
-            this.userInfo.avatar = profile.avatar;
-          }
           const hasQualificationImage = Array.isArray(profile == null ? void 0 : profile.qualifications) && profile.qualifications.some((item) => item && item.image);
           const isFullTimeTeacher = (profile == null ? void 0 : profile.school) === "专职老师" || (profile == null ? void 0 : profile.school) === "专职老师（已毕业）";
           const gradesComplete = isFullTimeTeacher || (profile == null ? void 0 : profile.grades) && profile.grades.length > 0;
@@ -284,7 +326,7 @@ const _sfc_main = {
           };
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:425", "加载教师统计失败:", error);
+        common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:466", "加载教师统计失败:", error);
       }
     },
     applyInviteBind(data = {}) {
@@ -325,7 +367,7 @@ const _sfc_main = {
           this.applyInviteBind(res.data);
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:465", "加载邀请码失败:", error);
+        common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:506", "加载邀请码失败:", error);
       }
     },
     async copyInviteCode() {
@@ -353,7 +395,7 @@ const _sfc_main = {
           }
         });
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:493", "生成或复制邀请码失败:", error);
+        common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:534", "生成或复制邀请码失败:", error);
         common_vendor.index.showToast({ title: "生成邀请码失败，请稍后重试", icon: "none" });
       }
     },
@@ -401,12 +443,15 @@ const _sfc_main = {
             bound: true,
             bound_invite_code: res.data && res.data.bound_invite_code || inviteCode
           });
+          if (Number(res.data && res.data.issued_count || 0) > 0) {
+            utils_coupons.invalidateCouponCache();
+          }
           common_vendor.index.showToast({ title: res.message || "邀请码填写成功", icon: "success" });
         } else {
           common_vendor.index.showToast({ title: res.message || "邀请码无效", icon: "none", duration: 3e3 });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:547", "填写邀请码失败:", error);
+        common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:592", "填写邀请码失败:", error);
         common_vendor.index.showToast({ title: error.message || "填写邀请码失败", icon: "none" });
       }
     },
@@ -430,7 +475,7 @@ const _sfc_main = {
     async handleDeleteAccount() {
       common_vendor.index.showModal({
         title: "注销账号",
-        content: "注销账号后将删除所有数据且不可恢复，注销后可以重新注册并选择角色。确定要注销吗？",
+        content: "注销后将删除您的账号、优惠券与站内消息，并抹除联系方式且不可恢复；历史预约、试课与收入记录会保留（对家长仍可见，仅显示「已注销」）。注销后可用同一微信重新注册并选择角色。确定要注销吗？",
         confirmText: "确定注销",
         cancelText: "取消",
         confirmColor: "#ff9500",
@@ -455,7 +500,7 @@ const _sfc_main = {
                 });
               }
             } catch (error) {
-              common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:598", "注销账号失败:", error);
+              common_vendor.index.__f__("error", "at pages-teacher/user/index.vue:643", "注销账号失败:", error);
               common_vendor.index.showToast({
                 title: "注销失败，请重试",
                 icon: "none"
@@ -475,7 +520,7 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
   return common_vendor.e({
     a: common_vendor.t($options.greetText),
     b: $options.displayAvatar,
-    c: common_vendor.t($data.userInfo.displayName),
+    c: common_vendor.t($options.displayNameText),
     d: common_vendor.t($options.teacherStatusText || "待完善资料"),
     e: common_vendor.o(($event) => $options.goToPage("/pages-teacher/profile/edit")),
     f: $data.userInfo.uid
@@ -501,12 +546,14 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
       };
     }),
     s: common_vendor.f($data.listMenus, (item, k0, i0) => {
-      return {
+      return common_vendor.e({
         a: item.icon,
-        b: common_vendor.t(item.title),
-        c: item.url,
-        d: common_vendor.o(($event) => $options.goToPage(item.url), item.url)
-      };
+        b: $options.menuDot(item)
+      }, $options.menuDot(item) ? {} : {}, {
+        c: common_vendor.t(item.title),
+        d: item.url,
+        e: common_vendor.o(($event) => $options.goToPage(item.url), item.url)
+      });
     }),
     t: $data.inviteIcon,
     v: common_vendor.t($data.myInviteCode || "--"),

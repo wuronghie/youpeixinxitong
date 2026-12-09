@@ -1,6 +1,6 @@
 <template>
 	<view class="page">
-		<text class="form-tip">{{ isTrialOrder ? '仅可在确认上课结果前申请。试课退款预计退 30%，70% 给教师。' : '仅可在确认上课结果前申请，提交后由平台审核。' }}</text>
+		<text class="form-tip">{{ isTrialOrder ? '仅可在确认上课结果前申请。试课退款退回「实付 - 教师 70% 课酬」的差额。' : '仅可在确认上课结果前申请，提交后由平台审核。' }}</text>
 
 		<view class="form-card">
 			<view class="form-row">
@@ -19,7 +19,7 @@
 				<text class="form-label">预计退款</text>
 				<text class="form-price">¥{{ refundAmount.toFixed(2) }}</text>
 			</view>
-			<text v-if="isTrialOrder" class="hint">审核通过后退回 30% 原路退回，其余 70% 结算给教师；当前预约取消后教师可再次邀请试课。</text>
+			<text v-if="isTrialOrder" class="hint">教师保留试课原价的 70%，审核通过后差额原路退回；用券抵扣的部分一并返还优惠券。当前预约取消后教师可再次邀请试课。</text>
 			<text v-else class="hint">正式课程退款由平台审核后按实际情况处理。</text>
 		</view>
 
@@ -59,15 +59,15 @@
 				:disabled="isSubmitting"
 				@click="submitRefund"
 			>
-				{{ isSubmitting ? '提交中...' : (isTrialOrder ? '提交退款申请（退30%）' : '提交退款申请') }}
+				{{ isSubmitting ? '提交中...' : '提交退款申请' }}
 			</button>
 		</view>
 	</view>
 </template>
 
 <script>
-/** 试课家长退款比例（与 appointment-complete / 业务文案一致） */
-const TRIAL_PARENT_REFUND_RATE = 0.3
+/** 试课教师分成比例（与 appointment-complete / payment-refund 一致） */
+const TRIAL_TEACHER_SHARE_RATE = 0.7
 
 export default {
 	name: 'OrderRefund',
@@ -76,6 +76,8 @@ export default {
 			orderId: '',
 			order: {
 				amount: 0,
+				original_amount: 0,
+				discount_amount: 0,
 				appointment_info: null
 			},
 			form: {
@@ -96,7 +98,11 @@ export default {
 		refundAmount() {
 			if (!this.order.amount) return 0
 			if (this.isTrialOrder) {
-				return Math.round(this.order.amount * TRIAL_PARENT_REFUND_RATE * 100) / 100
+				// 与云函数同口径：教师拿试课原价 70%，家长退「实付 - 教师所得」
+				const actualPaid = Number(this.order.amount || 0)
+				const originalAmount = Number(this.order.original_amount || actualPaid)
+				const teacherShare = Math.round(originalAmount * TRIAL_TEACHER_SHARE_RATE * 100) / 100
+				return Math.max(0, Math.round((actualPaid - teacherShare) * 100) / 100)
 			}
 			return this.order.amount
 		},
@@ -154,6 +160,8 @@ export default {
 					_id: orderData._id,
 					order_no: orderData.order_no,
 					amount: Number(orderData.amount || orderData.total_amount || 0),
+					original_amount: Number(orderData.original_amount || orderData.total_amount || orderData.amount || 0),
+					discount_amount: Number(orderData.discount_amount || 0),
 					appointment_info: orderData.appointment_info ? {
 						course_type: orderData.appointment_info.course_type,
 						status: orderData.appointment_info.status,
@@ -215,9 +223,13 @@ export default {
 				uni.showToast({ title: msg, icon: 'none' })
 				return
 			}
+			if (this.isTrialOrder && this.refundAmount <= 0) {
+				uni.showToast({ title: '实付金额已不高于教师课酬，无需退款，请直接确认试课结果', icon: 'none' })
+				return
+			}
 
 			const confirmContent = this.isTrialOrder
-				? `确认提交退款申请？\n\n· 预计退回试课费 30%（¥${this.refundAmount.toFixed(2)}）\n· 其余 70% 审核通过后结算给教师\n· 需平台审核通过后才会退款`
+				? `确认提交退款申请？\n\n· 预计退回差额 ¥${this.refundAmount.toFixed(2)}（实付 - 教师 70% 课酬）\n· 教师保留试课原价 70% 课酬\n· 用券抵扣的部分审核通过后返还优惠券\n· 需平台审核通过后才会退款`
 				: `确认提交退款申请？预计退款 ¥${this.refundAmount.toFixed(2)}，需平台审核通过后原路退回。`
 
 			const confirmed = await new Promise((resolve) => {

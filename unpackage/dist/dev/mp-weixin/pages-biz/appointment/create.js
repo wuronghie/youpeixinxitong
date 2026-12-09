@@ -485,7 +485,9 @@ const _sfc_main = {
       try {
         const appointmentCreateObj = common_vendor.tr.importObject("appointment-create", { customUI: true });
         const baseParams = {
-          teacher_id: this.teacherInfo.teacher_id || this.teacherUid || this.teacherProfileId,
+          // teacher_id 必须是教师用户ID（uni-id-users._id），不能用教师档案 _id 兜底，
+          // 否则结算打款会报「用户信息不存在」
+          teacher_id: this.teacherUid || this.teacherInfo.teacher_id || "",
           course_type: this.formData.courseType === "trial" ? "trial" : "regular",
           date: this.formData.date,
           start_time: this.formData.time,
@@ -523,7 +525,7 @@ const _sfc_main = {
           throw new Error(res.message || "预约失败");
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/appointment/create.vue:679", "预约失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/appointment/create.vue:681", "预约失败:", error);
         common_vendor.index.showToast({ title: error.message || "预约失败，请稍后再试", icon: "none" });
       } finally {
         this.isSubmitting = false;
@@ -589,7 +591,7 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
       trim: true
     })),
     R: common_vendor.t($options.totalAmount),
-    S: common_vendor.t($data.formData.courseType === "trial" ? "试课为 2 小时价格。不满意可退 30%，其余 70% 结算给教师。" : "优惠券请在预约详情支付前选择，本页不选券。"),
+    S: common_vendor.t($data.formData.courseType === "trial" ? "试课为 2 小时价格。不满意时教师收取原价 70%，您实付中超出部分原路退回（用券抵扣部分返还优惠券）。" : "优惠券请在预约详情支付前选择，本页不选券。"),
     T: common_vendor.t($options.totalAmount),
     U: common_vendor.t($data.isSubmitting ? "提交中..." : $data.formData.invite_id ? "确认预约试课" : "确认预约"),
     V: $data.isSubmitting,

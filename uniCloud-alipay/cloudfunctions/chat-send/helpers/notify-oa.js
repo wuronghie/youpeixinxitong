@@ -3,7 +3,7 @@
  * 失败不影响发消息主流程
  */
 
-const { sendNewChat, formatNow, resolveNotifyPersonName } = require('wx-oa-client')
+const { sendNewChat, formatNow, resolveNotifyPersonName, clipThing } = require('wx-oa-client')
 
 const VIEWING_MS = 45 * 1000
 
@@ -31,7 +31,8 @@ function previewReason(content, messageType) {
     }
   }
   text = String(text).replace(/\s+/g, ' ').trim()
-  return text.slice(0, 20) || '您有一条新消息'
+  // 20 字上限：碰到数字中间就回退，避免金额被截成错误数字（如 240 → 24）
+  return clipThing(text, 20) || '您有一条新消息'
 }
 
 function isReceiverViewing(conversation, receiverRole) {

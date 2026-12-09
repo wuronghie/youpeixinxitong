@@ -406,7 +406,7 @@ module.exports = {
         tokenExpired,
         userInfo: {
           uid,
-          nickname: userData.nickname || userData.wx_nickname || '微信用户',
+          nickname: userData.nickname || userData.wx_nickname || (userData.parent_info && userData.parent_info.real_name) || '',
           avatar: userData.avatar || userData.wx_avatarUrl || '',
           role: finalRole,
           status: userData.status || 'active',
@@ -489,7 +489,7 @@ module.exports = {
       const resultData = {
         uid,
         role: currentRole,
-        nickname: userData.nickname || userData.wx_nickname || '微信用户',
+        nickname: userData.nickname || userData.wx_nickname || (userData.parent_info && userData.parent_info.real_name) || '',
         avatar: userData.avatar || userData.wx_avatarUrl || '',
         status: userData.status || 'active',
         phone: userData.phone || '',
@@ -560,7 +560,6 @@ module.exports = {
       }
       
       const db = uniCloud.database()
-      const dbCmd = db.command
       
       // 获取用户信息，确认角色
       const userDoc = await db.collection('uni-id-users')
@@ -603,33 +602,49 @@ module.exports = {
           .remove()
       }
       
-      // 删除用户的预约记录（作为教师和家长的角色）
-      await db.collection('appointments')
-        .where(dbCmd.or([
-          { teacher_id: uid },
-          { parent_id: uid }
-        ]))
-        .remove()
+      // 业务记录（预约/评价/聊天）属于双方共有，注销时不能物理删除：
+      // 家长注销不能清掉老师的试课记录与历史收入凭据，反之亦然。
+      // 这里改为「脱敏 + 标记注销」，只清理该账号自己的私有数据。
+      const now = Date.now()
+      const maskFields = {}
+      if (userRole === 'parent') {
+        maskFields.parent_account_deleted = true
+        maskFields.parent_deleted_at = now
+        // 抹掉联系方式，保留课程记录本身
+        maskFields['address.contact_phone'] = ''
+        await db.collection('appointments')
+          .where({ parent_id: uid })
+          .update(maskFields)
+      } else if (userRole === 'teacher') {
+        maskFields.teacher_account_deleted = true
+        maskFields.teacher_deleted_at = now
+        await db.collection('appointments')
+          .where({ teacher_id: uid })
+          .update(maskFields)
+      }
       
-      // 删除评价记录
-      await db.collection('reviews')
-        .where({ teacher_id: uid })
-        .remove()
-      
-      // 删除聊天记录
+      // 聊天会话保留历史供对方查阅，仅关闭聊天并标记注销方
+      const conversationFlag = userRole === 'teacher'
+        ? { teacher_account_deleted: true, chat_enabled: false }
+        : { parent_account_deleted: true, chat_enabled: false }
       await db.collection('chat-conversations')
-        .where(dbCmd.or([
-          { teacher_id: uid },
-          { parent_id: uid }
-        ]))
-        .remove()
+        .where(userRole === 'teacher' ? { teacher_id: uid } : { parent_id: uid })
+        .update(conversationFlag)
       
-      await db.collection('chat-messages')
-        .where(dbCmd.or([
-          { teacher_id: uid },
-          { parent_id: uid }
-        ]))
-        .remove()
+      // 本人私有数据：未使用的优惠券、站内消息随账号一起删除
+      // （已使用的券是订单/对账凭据，保留可追溯，不随注销删除）
+      try {
+        await db.collection('user-coupons')
+          .where({ user_id: uid, status: 'unused' })
+          .remove()
+      } catch (couponErr) {
+        console.warn('[user-login.deleteAccount] 清理优惠券失败:', couponErr && couponErr.message)
+      }
+      try {
+        await db.collection('system-messages').where({ user_id: uid }).remove()
+      } catch (msgErr) {
+        console.warn('[user-login.deleteAccount] 清理站内消息失败:', msgErr && msgErr.message)
+      }
       
       // 最后删除用户账号
       await db.collection('uni-id-users')

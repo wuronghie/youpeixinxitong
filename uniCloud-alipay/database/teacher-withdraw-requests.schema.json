@@ -55,7 +55,30 @@
     },
     "out_bill_no": {
       "bsonType": "string",
-      "description": "商户转账单号"
+      "description": "商户转账单号（拆单时为第一笔单号）"
+    },
+    "sub_bills": {
+      "bsonType": "array",
+      "description": "拆分的子转账单：每笔 ≤ 微信单笔限额，各自独立确认/查询",
+      "properties": {
+        "out_bill_no": { "bsonType": "string", "description": "子单商户单号" },
+        "amount": { "bsonType": "number", "description": "子单金额（元）" },
+        "state": { "bsonType": "string", "description": "INIT/WAIT_USER_CONFIRM/PROCESSING/SUCCESS/FAILED" },
+        "paid": { "bsonType": "bool", "description": "是否已到账" },
+        "payment_no": { "bsonType": "string", "description": "微信转账单号" },
+        "package_info": { "bsonType": "string", "description": "待确认收款的 package" },
+        "fail_reason": { "bsonType": "string", "description": "失败原因" },
+        "create_time": { "bsonType": "timestamp", "description": "创建时间" },
+        "update_time": { "bsonType": "timestamp", "description": "更新时间" }
+      }
+    },
+    "paid_amount": {
+      "bsonType": "number",
+      "description": "已到账金额（元）；部分到账时重试只补差额"
+    },
+    "credited_bills": {
+      "bsonType": "array",
+      "description": "已记账的子单号，防止重复累加累计支出"
     },
     "package_info": {
       "bsonType": "string",

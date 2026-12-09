@@ -38,6 +38,8 @@
 <script>
 import { ensureLoggedIn } from '@/utils/auth.js'
 import { fetchAvailableCoupons, getCachedAvailableCoupons, getPendingIssuedCoupons } from '@/utils/coupons.js'
+import { consumePendingInviteCode } from '@/utils/pendingInvite.js'
+import { markBadgesSeen } from '@/utils/badges.js'
 
 export default {
 	name: 'MyCoupons',
@@ -58,8 +60,13 @@ export default {
 		if (cached.length) {
 			this.coupons = cached
 		}
+		// 打开券包即视为已查看，清掉「我的」上的优惠券红点
+		markBadgesSeen('coupon')
 		this.waitingIssue = !!getPendingIssuedCoupons()
-		this.loadCoupons()
+		// 扫码带来的邀请码在这里补消费，否则邀请券要退出重登才会到账
+		consumePendingInviteCode()
+			.catch(() => 0)
+			.then(() => this.loadCoupons())
 	},
 	methods: {
 		async refreshData() {
@@ -75,11 +82,13 @@ export default {
 			const seq = ++this._loadSeq
 			this.loading = true
 			try {
-				const { list, message, waiting } = await fetchAvailableCoupons('parent')
+				const { list, message, waiting, issued } = await fetchAvailableCoupons('parent')
 				if (seq !== this._loadSeq) return
 				this.coupons = list
 				this.waitingIssue = waiting && list.length === 0
-				if (!list.length && message) {
+				if (issued > 0) {
+					uni.showToast({ title: `已到账 ${issued} 张优惠券`, icon: 'none' })
+				} else if (!list.length && message) {
 					uni.showToast({
 						title: message,
 						icon: 'none'
@@ -96,6 +105,8 @@ export default {
 			} finally {
 				if (seq === this._loadSeq) {
 					this.loading = false
+					// 本次加载可能刚到账新券，已在本页看到，再次标记避免红点复现
+					markBadgesSeen('coupon')
 				}
 			}
 		},

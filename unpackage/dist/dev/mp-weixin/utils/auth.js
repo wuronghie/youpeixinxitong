@@ -1,13 +1,15 @@
 "use strict";
 const common_vendor = require("../common/vendor.js");
 const utils_chatPush = require("./chatPush.js");
+const utils_badges = require("./badges.js");
 const utils_oaFollow = require("./oaFollow.js");
 const DEFAULT_ROLE = "parent";
 function normalizeUserInfoFromDb(data = {}) {
   const activeRole = data.role || DEFAULT_ROLE;
   return {
     uid: data._id || data.uid,
-    nickname: data.nickname || data.wx_nickname || "微信用户",
+    // 微信授权已不返回真实昵称，不要再写入「微信用户」占位值；展示层会做兜底
+    nickname: data.nickname || data.wx_nickname || data.parent_info && data.parent_info.real_name || "",
     avatar: data.avatar || data.wx_avatarUrl || "",
     role: activeRole,
     status: data.status || "active",
@@ -48,6 +50,10 @@ function clearStoredAuth() {
   common_vendor.index.removeStorageSync("last_role");
   common_vendor.index.removeStorageSync("just_issued_coupons");
   common_vendor.index.removeStorageSync("cached_available_coupons");
+  common_vendor.index.removeStorageSync("app_badges");
+  common_vendor.index.removeStorageSync("coupon_badge_seen_at");
+  common_vendor.index.removeStorageSync("chat_unread_count");
+  utils_badges.resetBadges();
   utils_chatPush.clearBoundPushClientId();
 }
 function redirectByRole(role) {
@@ -79,7 +85,7 @@ async function checkProfileComplete(userInfo) {
       missing.push("孩子性别");
     if (!parentInfo.student_grade)
       missing.push("学生年级");
-    common_vendor.index.__f__("log", "at utils/auth.js:95", "[auth] 家长信息检查:", {
+    common_vendor.index.__f__("log", "at utils/auth.js:102", "[auth] 家长信息检查:", {
       phone,
       student_name: parentInfo.student_name,
       student_gender: studentGender,
@@ -98,7 +104,7 @@ async function checkProfileComplete(userInfo) {
     try {
       const dashboard = common_vendor.tr.importObject("teacher-dashboard", { customUI: true });
       const res = await dashboard.checkProfileComplete();
-      common_vendor.index.__f__("log", "at utils/auth.js:116", "[auth] 教师信息检查结果:", res);
+      common_vendor.index.__f__("log", "at utils/auth.js:123", "[auth] 教师信息检查结果:", res);
       if (res.code === 0 && res.data) {
         const { isComplete, missingFieldsText } = res.data;
         if (!isComplete) {
@@ -112,11 +118,11 @@ async function checkProfileComplete(userInfo) {
         }
         return { isComplete: true };
       } else {
-        common_vendor.index.__f__("warn", "at utils/auth.js:132", "[auth] 检查教师信息失败，跳转到首页:", res.message);
+        common_vendor.index.__f__("warn", "at utils/auth.js:139", "[auth] 检查教师信息失败，跳转到首页:", res.message);
         return { isComplete: true };
       }
     } catch (error) {
-      common_vendor.index.__f__("error", "at utils/auth.js:136", "[auth] 检查教师信息异常:", error);
+      common_vendor.index.__f__("error", "at utils/auth.js:143", "[auth] 检查教师信息异常:", error);
       return { isComplete: true };
     }
   }
@@ -158,7 +164,7 @@ async function fetchRemoteUserInfo(options = {}) {
     }
     throw new Error(res.message || "获取用户信息失败");
   } catch (error) {
-    common_vendor.index.__f__("error", "at utils/auth.js:190", "[auth] 获取远程用户信息失败:", error);
+    common_vendor.index.__f__("error", "at utils/auth.js:197", "[auth] 获取远程用户信息失败:", error);
     const local = getStoredUserInfo();
     if (local && local.uid) {
       return local;

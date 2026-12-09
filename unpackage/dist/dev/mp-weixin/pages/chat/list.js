@@ -5,6 +5,7 @@ const utils_pullRefreshMixin = require("../../utils/pullRefreshMixin.js");
 const utils_imageConfig = require("../../utils/imageConfig.js");
 const utils_chatPoll = require("../../utils/chatPoll.js");
 const utils_chatPush = require("../../utils/chatPush.js");
+const utils_badges = require("../../utils/badges.js");
 const ParentTabBar = () => "../../components/ParentTabBar.js";
 const _sfc_main = {
   name: "ChatList",
@@ -83,22 +84,22 @@ const _sfc_main = {
     displayImageUrl: utils_imageConfig.displayImageUrl,
     bindChatPush() {
       if (this._onChatPush) {
-        common_vendor.index.__f__("log", "at pages/chat/list.vue:166", "[parent-chat-list] push 已绑定，跳过");
+        common_vendor.index.__f__("log", "at pages/chat/list.vue:167", "[parent-chat-list] push 已绑定，跳过");
         return;
       }
       this._onChatPush = (payload) => {
-        common_vendor.index.__f__("log", "at pages/chat/list.vue:170", "[parent-chat-list] 收到 push，刷新列表", payload);
+        common_vendor.index.__f__("log", "at pages/chat/list.vue:171", "[parent-chat-list] 收到 push，刷新列表", payload);
         this.refreshConversationsSilently();
       };
       utils_chatPush.onChatPush(this._onChatPush);
-      common_vendor.index.__f__("log", "at pages/chat/list.vue:174", "[parent-chat-list] 已订阅 chat:push");
+      common_vendor.index.__f__("log", "at pages/chat/list.vue:175", "[parent-chat-list] 已订阅 chat:push");
     },
     unbindChatPush() {
       if (!this._onChatPush)
         return;
       utils_chatPush.offChatPush(this._onChatPush);
       this._onChatPush = null;
-      common_vendor.index.__f__("log", "at pages/chat/list.vue:180", "[parent-chat-list] 已取消订阅 chat:push");
+      common_vendor.index.__f__("log", "at pages/chat/list.vue:181", "[parent-chat-list] 已取消订阅 chat:push");
     },
     /**
      * 启动会话列表轮询
@@ -117,7 +118,7 @@ const _sfc_main = {
       }
     },
     async refreshData() {
-      common_vendor.index.__f__("log", "at pages/chat/list.vue:211", "[chat-list] 下拉刷新：重新加载会话列表");
+      common_vendor.index.__f__("log", "at pages/chat/list.vue:212", "[chat-list] 下拉刷新：重新加载会话列表");
       await this.loadConversations(true);
     },
     handleScroll(e) {
@@ -199,7 +200,7 @@ const _sfc_main = {
           }
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/chat/list.vue:292", "静默刷新会话列表失败:", error);
+        common_vendor.index.__f__("error", "at pages/chat/list.vue:293", "静默刷新会话列表失败:", error);
       } finally {
         this.silentPolling = false;
       }
@@ -276,7 +277,7 @@ const _sfc_main = {
           common_vendor.index.showToast({ title: res.message || "加载会话失败", icon: "none" });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/chat/list.vue:368", "加载会话列表失败:", error);
+        common_vendor.index.__f__("error", "at pages/chat/list.vue:369", "加载会话列表失败:", error);
         common_vendor.index.showToast({ title: "加载失败，请稍后重试", icon: "none" });
       } finally {
         this.loading = false;
@@ -300,7 +301,8 @@ const _sfc_main = {
         unreadConversations: unreadConversations || 0,
         unreadMessages: unreadMessages || 0
       };
-      common_vendor.index.__f__("log", "at pages/chat/list.vue:392", "[chat-list] 统计数据更新:", this.stats);
+      utils_badges.setBadge("chat", unreadMessages);
+      common_vendor.index.__f__("log", "at pages/chat/list.vue:395", "[chat-list] 统计数据更新:", this.stats);
     },
     filterList() {
       let filtered = [...this.list];

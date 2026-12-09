@@ -2,6 +2,8 @@
 const common_vendor = require("../../common/vendor.js");
 const utils_auth = require("../../utils/auth.js");
 const utils_coupons = require("../../utils/coupons.js");
+const utils_pendingInvite = require("../../utils/pendingInvite.js");
+const utils_badges = require("../../utils/badges.js");
 const _sfc_main = {
   name: "MyCoupons",
   data() {
@@ -21,8 +23,9 @@ const _sfc_main = {
     if (cached.length) {
       this.coupons = cached;
     }
+    utils_badges.markBadgesSeen("coupon");
     this.waitingIssue = !!utils_coupons.getPendingIssuedCoupons();
-    this.loadCoupons();
+    utils_pendingInvite.consumePendingInviteCode().catch(() => 0).then(() => this.loadCoupons());
   },
   methods: {
     async refreshData() {
@@ -38,19 +41,21 @@ const _sfc_main = {
       const seq = ++this._loadSeq;
       this.loading = true;
       try {
-        const { list, message, waiting } = await utils_coupons.fetchAvailableCoupons("parent");
+        const { list, message, waiting, issued } = await utils_coupons.fetchAvailableCoupons("parent");
         if (seq !== this._loadSeq)
           return;
         this.coupons = list;
         this.waitingIssue = waiting && list.length === 0;
-        if (!list.length && message) {
+        if (issued > 0) {
+          common_vendor.index.showToast({ title: `已到账 ${issued} 张优惠券`, icon: "none" });
+        } else if (!list.length && message) {
           common_vendor.index.showToast({
             title: message,
             icon: "none"
           });
         }
       } catch (err) {
-        common_vendor.index.__f__("error", "at pages/coupon/list.vue:89", "加载优惠券失败:", err);
+        common_vendor.index.__f__("error", "at pages/coupon/list.vue:98", "加载优惠券失败:", err);
         if (seq !== this._loadSeq)
           return;
         this.coupons = [];
@@ -61,6 +66,7 @@ const _sfc_main = {
       } finally {
         if (seq === this._loadSeq) {
           this.loading = false;
+          utils_badges.markBadgesSeen("coupon");
         }
       }
     },

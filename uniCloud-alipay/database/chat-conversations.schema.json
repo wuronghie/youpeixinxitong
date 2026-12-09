@@ -101,6 +101,14 @@
       "description": "会话状态",
       "defaultValue": "active"
     },
+    "parent_account_deleted": {
+      "bsonType": "bool",
+      "description": "家长账号已注销：保留聊天历史供教师查阅，聊天不可继续"
+    },
+    "teacher_account_deleted": {
+      "bsonType": "bool",
+      "description": "教师账号已注销：保留聊天历史供家长查阅，聊天不可继续"
+    },
     "create_time": {
       "bsonType": "timestamp",
       "description": "创建时间",

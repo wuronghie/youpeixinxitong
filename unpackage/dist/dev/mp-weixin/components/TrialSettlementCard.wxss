@@ -1,0 +1,72 @@
+
+.settle-card.data-v-da379ecc {
+  margin: 24rpx 32rpx 0;
+  background: #FFFFFF;
+  border-radius: 24rpx;
+  padding: 28rpx 32rpx;
+  box-shadow: 0 8rpx 24rpx rgba(31, 35, 41, 0.04);
+}
+.settle-head.data-v-da379ecc {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8rpx;
+}
+.settle-title.data-v-da379ecc {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #1F2329;
+}
+.settle-badge.data-v-da379ecc {
+  font-size: 22rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+}
+.settle-badge.is-fail.data-v-da379ecc {
+  color: #C47A12;
+  background: #FFF3E0;
+}
+.settle-badge.is-ok.data-v-da379ecc {
+  color: #07A85B;
+  background: #E8F8EF;
+}
+.settle-row.data-v-da379ecc {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24rpx;
+  padding: 18rpx 0;
+  border-bottom: 1rpx solid #EBEDF0;
+}
+.settle-row.data-v-da379ecc:last-of-type {
+  border-bottom: none;
+}
+.settle-label.data-v-da379ecc {
+  flex-shrink: 0;
+  font-size: 26rpx;
+  color: #8B919C;
+}
+.settle-value.data-v-da379ecc {
+  flex: 1;
+  text-align: right;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #1F2329;
+  line-height: 1.5;
+}
+.settle-value--income.data-v-da379ecc {
+  color: #07C160;
+}
+.settle-value--warn.data-v-da379ecc {
+  color: #C47A12;
+}
+.settle-note.data-v-da379ecc {
+  display: block;
+  margin-top: 16rpx;
+  padding: 16rpx 20rpx;
+  border-radius: 16rpx;
+  background: #F7F8FA;
+  font-size: 24rpx;
+  color: #5C6370;
+  line-height: 1.6;
+}

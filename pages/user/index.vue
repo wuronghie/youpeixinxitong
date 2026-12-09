@@ -84,7 +84,10 @@
 					<text class="svc-text">我的收藏</text>
 				</view>
 				<view class="svc-item" @click="goToPage('/pages/coupon/list')">
-					<view class="svc-tile"><text class="iconfont icon-wallet_icon"></text></view>
+					<view class="svc-tile">
+						<text class="iconfont icon-wallet_icon"></text>
+						<view v-if="badgeCoupon > 0" class="svc-dot"></view>
+					</view>
 					<text class="svc-text">我的优惠券</text>
 				</view>
 			</view>
@@ -142,8 +145,8 @@
 						<view class="menu-ico"><text class="iconfont icon-xiaoxi"></text></view>
 						<text class="menu-text">系统消息</text>
 					</view>
-					<view v-if="overview.unreadMessages > 0" class="badge">
-						{{ overview.unreadMessages > 99 ? '99+' : overview.unreadMessages }}
+					<view v-if="badgeSystem > 0" class="badge">
+						{{ badgeSystem > 99 ? '99+' : badgeSystem }}
 					</view>
 					<text v-else class="iconfont icon-you menu-arrow"></text>
 				</view>
@@ -191,6 +194,9 @@ import { getDefaultAvatarUrl, getRecruitmentIconUrl, getInviteIconUrl, resolveCl
 import { checkPendingTrialConfirmReminder } from '@/utils/trialConfirmReminder.js'
 import { createAppPushMixin } from '@/utils/appPushMixin.js'
 import { APP_PUSH_TYPES } from '@/utils/chatPush.js'
+import { invalidateCouponCache } from '@/utils/coupons.js'
+import { onBadges, offBadges, getBadges, refreshBadges } from '@/utils/badges.js'
+import { resolveDisplayName, pickRealName } from '@/utils/displayName.js'
 
 const defaultAvatar = getDefaultAvatarUrl()
 
@@ -237,7 +243,10 @@ export default {
 			myInviteCode: '',
 			boundInviteCode: '',
 			inviteBound: false,
-			adminWechat: 'chen18148503231'
+			adminWechat: 'chen18148503231',
+			// 「我的」页红点：系统通知未读、优惠券新到账
+			badgeSystem: 0,
+			badgeCoupon: 0
 		}
 	},
 	computed: {
@@ -254,15 +263,23 @@ export default {
 		},
 		/**
 		 * 显示姓名
-		 * 优先级：profile.parent_info.real_name > profile.nickname > userInfo.nickname > '微信用户'
+		 * 优先级：parent_info.real_name > nickname > wx_nickname > 脱敏手机号 > 家长
+		 * 微信授权已不返回真实昵称，必须过滤「微信用户」等占位值
 		 */
 		displayName() {
-			return (
-				this.profile?.parent_info?.real_name ||
-				this.profile?.nickname ||
-				this.userInfo?.nickname ||
-				(this.isLoggedIn ? '微信用户' : '游客')
-			)
+			if (!this.isLoggedIn) return '游客'
+			return resolveDisplayName({
+				names: [
+					this.profile?.parent_info?.real_name,
+					this.profile?.nickname,
+					this.profile?.wx_nickname,
+					this.profile?.username,
+					this.userInfo?.nickname,
+					this.userInfo?.wx_nickname,
+					this.userInfo?.username
+				],
+				phone: this.profile?.phone || this.profile?.mobile || this.userInfo?.phone
+			}) || '家长'
 		},
 		greetText() {
 			const hour = new Date().getHours()
@@ -332,6 +349,11 @@ export default {
 			this.resetGuestState()
 			return
 		}
+		const cached = getBadges()
+		this.badgeSystem = cached.system
+		this.badgeCoupon = cached.coupon
+		this.bindBadges()
+		refreshBadges({ role: 'parent', force: true }).catch(() => {})
 		// 延迟加载数据，避免阻塞页面渲染
 		this.$nextTick(() => {
 			setTimeout(() => {
@@ -340,6 +362,12 @@ export default {
 			}, 50)
 		})
 		checkPendingTrialConfirmReminder()
+	},
+	onUnload() {
+		if (this._onBadges) {
+			offBadges(this._onBadges)
+			this._onBadges = null
+		}
 	},
 	onShareAppMessage() {
 		const query = this.myInviteCode ? `?inviteCode=${this.myInviteCode}` : ''
@@ -357,6 +385,14 @@ export default {
 		}
 	},
 	methods: {
+		bindBadges() {
+			if (this._onBadges) return
+			this._onBadges = (snapshot) => {
+				this.badgeSystem = Math.max(0, Number(snapshot.system) || 0)
+				this.badgeCoupon = Math.max(0, Number(snapshot.coupon) || 0)
+			}
+			onBadges(this._onBadges)
+		},
 		async refreshData() {
 			await this.initPage(true)
 			await this.loadInviteCode()
@@ -503,9 +539,12 @@ export default {
 				if (res.code === 0 && res.data) {
 					const info = res.data
 					this.profile = info
+					// 本地缓存的昵称可能是「微信用户」占位值，真实姓名以云端 parent_info.real_name 为准
+					const realName = pickRealName(info.parent_info?.real_name, info.nickname) || pickRealName(stored.nickname)
 					this.userInfo = {
 						...stored,
-						nickname: info.nickname || stored.nickname,
+						nickname: realName,
+						wx_nickname: info.wx_nickname || stored.wx_nickname || '',
 						avatar: info.avatar || stored.avatar,
 						role: info.role || stored.role || 'parent',
 						phone: info.phone || stored.phone || '',
@@ -758,6 +797,10 @@ export default {
 						bound: true,
 						bound_invite_code: (res.data && res.data.bound_invite_code) || inviteCode
 					})
+					// 邀请券可能刚发放，清掉券包缓存，进页面即为最新
+					if (Number((res.data && res.data.issued_count) || 0) > 0) {
+						invalidateCouponCache()
+					}
 					uni.showToast({ title: res.message || '邀请码填写成功', icon: 'success' })
 				} else {
 					uni.showToast({ title: res.message || '邀请码无效', icon: 'none', duration: 3000 })
@@ -792,7 +835,7 @@ export default {
 		async handleDeleteAccount() {
 			uni.showModal({
 				title: '注销账号',
-				content: '注销账号后将删除所有数据且不可恢复，注销后可以重新注册并选择角色。确定要注销吗？',
+				content: '注销后将删除您的账号、优惠券与站内消息，并抹除联系方式且不可恢复；历史预约、试课与评价记录会保留（对老师仍可见，仅显示「已注销」）。注销后可用同一微信重新注册并选择角色。确定要注销吗？',
 				confirmText: '确定注销',
 				cancelText: '取消',
 				confirmColor: '#ff9500',
@@ -1059,6 +1102,7 @@ export default {
 }
 
 .svc-tile {
+	position: relative;
 	width: 80rpx;
 	height: 80rpx;
 	border-radius: 24rpx;
@@ -1181,6 +1225,18 @@ export default {
 	font-size: 20rpx;
 	line-height: 32rpx;
 	text-align: center;
+}
+
+.svc-dot {
+	position: absolute;
+	top: -4rpx;
+	right: -4rpx;
+	width: 14rpx;
+	height: 14rpx;
+	border-radius: 50%;
+	background: #FA5151;
+	border: 2rpx solid #FFFFFF;
+	box-sizing: border-box;
 }
 
 .tabbar-spacer {

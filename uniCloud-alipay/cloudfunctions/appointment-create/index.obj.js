@@ -31,6 +31,26 @@ function error(message = 'error', code = -1, data = null) {
 }
 
 /**
+ * 把前端传来的教师ID归一成 uni-id-users._id。
+ * 兼容历史/兜底场景：传进来的可能是 teacher-profiles._id。
+ * @returns {Promise<string>} 用户ID；找不到返回空串
+ */
+async function normalizeTeacherUserId(db, rawId) {
+  const id = String(rawId || '').trim()
+  if (!id) return ''
+  const userRes = await db.collection('uni-id-users').doc(id).field({ _id: true }).get()
+  if (userRes.data && userRes.data.length) return id
+  const profileRes = await db.collection('teacher-profiles')
+    .where({ _id: id })
+    .field({ teacher_id: true })
+    .limit(1)
+    .get()
+  const profile = profileRes.data && profileRes.data[0]
+  const uid = profile && profile.teacher_id ? String(profile.teacher_id).trim() : ''
+  return uid && uid !== id ? uid : ''
+}
+
+/**
  * 累计学生 = 预约过试课的去重家长数（邀请发出即算，无需等确认/成功）
  */
 async function countAcceptedTrialStudents(db, teacher_id) {
@@ -82,6 +102,7 @@ async function notifyPeerAfterNotice({
   senderId,
   senderRole,
   content,
+  oaReason,
   messageId
 } = {}) {
   if (!conversationId || !receiverId) return
@@ -107,7 +128,7 @@ async function notifyPeerAfterNotice({
     if (viewingAt > 0 && Date.now() - viewingAt < 45 * 1000) {
       return
     }
-    const { sendNewChat, formatNow, resolveNotifyPersonName } = require('wx-oa-client')
+    const { sendNewChat, formatNow, resolveNotifyPersonName, clipThing } = require('wx-oa-client')
     const timeText = formatNow()
     const visitorName = await resolveNotifyPersonName(
       db || uniCloud.database(),
@@ -117,11 +138,16 @@ async function notifyPeerAfterNotice({
     const pagepath = receiverRole === 'teacher'
       ? `pages-teacher/chat/conversation?conversationId=${encodeURIComponent(conversationId)}`
       : `pages/chat/conversation?conversationId=${encodeURIComponent(conversationId)}`
+    // 事由字段上限 20 字：优先用调用方给的精简文案，避免「¥240.00」被截成「¥24」
+    const reasonText = clipThing(
+      oaReason || String(content || '您有一条新消息').replace(/\s+/g, ' ').trim(),
+      20
+    )
     const oaRes = await sendNewChat({
       user_id: receiverId,
       message_id: messageId,
       visitor_name: visitorName,
-      reason: String(content || '您有一条新消息').replace(/\s+/g, ' ').trim().slice(0, 20),
+      reason: reasonText,
       visit_time: timeText,
       send_time: timeText,
       pagepath,
@@ -141,6 +167,7 @@ async function appendConversationNotice(db, {
   parent_id,
   appointment_id = '',
   content = '',
+  oa_reason = '',
   sender_id = '',
   sender_role = 'parent',
   unread_for = 'teacher'
@@ -206,6 +233,7 @@ async function appendConversationNotice(db, {
     senderId: resolvedSenderId,
     senderRole: sender_role,
     content,
+    oaReason: oa_reason,
     messageId
   })
 
@@ -694,6 +722,12 @@ module.exports = {
           // 试课预约只能由老师发起邀请
           return error('试课预约只能由老师发起邀请，请先联系老师')
         } else if (course_type === 'regular') {
+          // 教师ID必须是 uni-id-users._id：历史前端会拿 teacher-profiles._id 兜底，
+          // 一旦写进 appointments.teacher_id，后续结算打款会报「用户信息不存在」
+          finalTeacherId = await normalizeTeacherUserId(db, finalTeacherId)
+          if (!finalTeacherId) {
+            return error('教师信息不存在，请返回教师主页刷新后重试')
+          }
           // 正式课程：检查是否已经完成该老师的试课（与前端教师详情页逻辑保持一致）
           const dbCmd = db.command
           
@@ -848,7 +882,9 @@ module.exports = {
             sender_id: parent_id,
             sender_role: 'parent',
             unread_for: 'teacher',
-            content: `家长已确认试课信息，待支付试课费 ¥${amountText}。请家长尽快完成支付。`
+            content: `家长已确认试课信息，待支付试课费 ¥${amountText}。请家长尽快完成支付。`,
+            // 服务号「事由」只保留 20 字，金额必须放在前面，避免 240.00 被截成 24
+            oa_reason: `待支付试课费¥${amountText}`
           })
         } catch (noticeErr) {
           console.warn('[appointment-create] 写入待支付提醒失败:', noticeErr)
@@ -979,21 +1015,16 @@ module.exports = {
         return error('教师ID不能为空')
       }
       
-      // 2. 验证教师是否存在
-      const teacherDoc = await db.collection('teacher-profiles')
-        .where({ teacher_id })
-        .field({ _id: true })
-        .limit(1)
-        .get()
-      
-      if (!teacherDoc.data || teacherDoc.data.length === 0) {
+      // 2. 验证教师是否存在；兼容传入 teacher-profiles._id 的历史调用
+      let finalTeacherId = await normalizeTeacherUserId(db, teacher_id)
+      if (!finalTeacherId) {
         return error('教师不存在')
       }
       
       // 3. 检查是否已经存在联系请求（未处理的 contact_request 状态）
       const existingRequestDoc = await db.collection('appointments')
         .where({
-          teacher_id,
+          teacher_id: finalTeacherId,
           parent_id,
           status: 'contact_request'
         })
@@ -1009,7 +1040,7 @@ module.exports = {
         appointmentId = existingRequestDoc.data[0]._id
         const existingConversationDoc = await db.collection('chat-conversations')
           .where({
-            teacher_id,
+            teacher_id: finalTeacherId,
             parent_id
           })
           .limit(1)
@@ -1032,7 +1063,7 @@ module.exports = {
       
       const appointmentData = {
         appointment_no: appointmentNo,
-        teacher_id,
+        teacher_id: finalTeacherId,
         parent_id,
         course_type: 'trial', // 联系请求默认为试课类型
         status: 'contact_request',
@@ -1055,7 +1086,7 @@ module.exports = {
       // 5. 创建或获取聊天会话
       const conversationDoc = await db.collection('chat-conversations')
         .where({
-          teacher_id,
+          teacher_id: finalTeacherId,
           parent_id
         })
         .limit(1)
@@ -1072,15 +1103,17 @@ module.exports = {
         })
       } else {
         const conversationResult = await db.collection('chat-conversations').add({
-          teacher_id,
+          teacher_id: finalTeacherId,
           parent_id,
           appointment_id: appointmentId,
           chat_enabled: false, // 联系请求阶段还不能聊天，需教师支付信息费后开启
           teacher_deposit_paid: false,
           last_message: '',
           last_message_time: null,
+          // 未读数由后续真实消息（chat-send.send / 系统卡片）累加，
+          // 这里预置 1 会让同一次联系请求被算成 2 条未读
           unread_count_parent: 0,
-          unread_count_teacher: 1, // 教师端有未读
+          unread_count_teacher: 0,
           create_time: now,
           update_time: now
         })
@@ -1093,7 +1126,7 @@ module.exports = {
       
       try {
         await notifyAppointmentPeers(
-          { _id: result.id, parent_id, teacher_id, status: 'contact_request' },
+          { _id: result.id, parent_id, teacher_id: finalTeacherId, status: 'contact_request' },
           {
             status: 'contact_request',
             title: '联系请求',

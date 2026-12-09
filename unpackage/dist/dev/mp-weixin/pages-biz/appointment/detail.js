@@ -5,11 +5,13 @@ const pagesBiz_utils_payment = require("../utils/payment.js");
 const utils_appPushMixin = require("../../utils/appPushMixin.js");
 const utils_chatPush = require("../../utils/chatPush.js");
 const AttendanceProgressCard = () => "../../components/AttendanceProgressCard.js";
+const TrialSettlementCard = () => "../../components/TrialSettlementCard.js";
 const _sfc_main = {
   name: "AppointmentDetail",
   mixins: [utils_appPushMixin.createAppPushMixin(utils_chatPush.APP_PUSH_TYPES.APPOINTMENT_UPDATE)],
   components: {
-    AttendanceProgressCard
+    AttendanceProgressCard,
+    TrialSettlementCard
   },
   data() {
     return {
@@ -61,6 +63,10 @@ const _sfc_main = {
       return this.formatStatus(this.appointment.status);
     },
     statusTip() {
+      const apt = this.appointment || {};
+      if (apt.status === "completed" && apt.course_type === "trial" && apt.trial_result) {
+        return apt.trial_result === "fail" ? "试课不满意，超出教师课酬的部分已退回，可在结算明细查看" : "试课成功，试课费已结算给教师";
+      }
       const map = {
         pending_payment: this.isTeacherInvitedTrial ? "请尽快完成试课费用支付，支付后即可安排试课" : "请尽快完成课程费用支付，确认预约信息",
         pending_confirm: this.isTeacherInvitedTrial ? "请尽快完成试课费用支付" : "老师正在确认中，稍后请留意消息",
@@ -281,7 +287,7 @@ const _sfc_main = {
         const res = await appointmentQuery.getAppointmentDetail({ appointment_id: this.appointmentId });
         if (res.code === 0 && res.data) {
           const data = res.data;
-          common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:415", "[appointment/detail] getAppointmentDetail 返回:", {
+          common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:430", "[appointment/detail] getAppointmentDetail 返回:", {
             requestAppointmentId: this.appointmentId,
             returnedAppointmentId: data._id,
             status: data.status,
@@ -329,6 +335,9 @@ const _sfc_main = {
             parent_paid_from_record: !!data.parent_paid_from_record,
             parent_payment_time: data.parent_payment_time || data.payment_time || null,
             deposit_paid: !!data.deposit_paid,
+            trial_result: data.trial_result || "",
+            // 后端算好的结算明细（金额以支付订单为准），按角色展示
+            settlement: data.settlement || null,
             class_started_at: data.class_started_at || null,
             class_started_location: data.class_started_location || null,
             class_ended_at: data.class_ended_at || null,
@@ -338,7 +347,7 @@ const _sfc_main = {
             conversation_id: data.conversation_id
           };
           this.confirmAppointmentId = data.confirm_appointment_id || data._id || this.appointmentId;
-          common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:470", "[appointment/detail] 映射到页面 appointment:", {
+          common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:488", "[appointment/detail] 映射到页面 appointment:", {
             pageAppointmentId: this.appointmentId,
             localAppointmentId: this.appointment._id,
             status: this.appointment.status,
@@ -367,7 +376,7 @@ const _sfc_main = {
           throw new Error(res.message || "获取预约详情失败");
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:502", "获取预约详情失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:520", "获取预约详情失败:", error);
         if (currentParentPaid && this.appointment && this.appointment._id === this.appointmentId) {
           this.appointment.parent_paid = currentParentPaid;
           if (currentStatus) {
@@ -384,14 +393,14 @@ const _sfc_main = {
     },
     async syncAttendanceStatus() {
       if (!this.appointmentId || !this.appointment || !this.appointment._id) {
-        common_vendor.index.__f__("warn", "at pages-biz/appointment/detail.vue:521", "[appointment/detail] 跳过同步打卡状态：缺少 appointmentId 或本地预约", {
+        common_vendor.index.__f__("warn", "at pages-biz/appointment/detail.vue:539", "[appointment/detail] 跳过同步打卡状态：缺少 appointmentId 或本地预约", {
           appointmentId: this.appointmentId,
           localAppointmentId: this.appointment && this.appointment._id
         });
         return;
       }
       try {
-        common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:528", "[appointment/detail] 开始同步打卡状态:", {
+        common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:546", "[appointment/detail] 开始同步打卡状态:", {
           requestAppointmentId: this.appointmentId,
           localAppointmentId: this.appointment._id,
           beforeStatus: this.appointment.status,
@@ -400,7 +409,7 @@ const _sfc_main = {
         });
         const appointmentQuery = common_vendor.tr.importObject("appointment-query", { customUI: true });
         const res = await appointmentQuery.getAttendanceStatus({ appointment_id: this.appointmentId });
-        common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:537", "[appointment/detail] appointment-query.getAttendanceStatus 返回:", {
+        common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:555", "[appointment/detail] appointment-query.getAttendanceStatus 返回:", {
           requestAppointmentId: this.appointmentId,
           code: res && res.code,
           message: res && res.message,
@@ -433,7 +442,7 @@ const _sfc_main = {
           if (data.status) {
             this.appointment.status = data.status;
           }
-          common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:570", "[appointment/detail] 同步打卡状态后:", {
+          common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:588", "[appointment/detail] 同步打卡状态后:", {
             localAppointmentId: this.appointment._id,
             status: this.appointment.status,
             parent_paid: this.appointment.parent_paid,
@@ -445,10 +454,10 @@ const _sfc_main = {
             shouldShowWaitingClockOut: !this.canPayCourse && this.canConfirmCompletion && !this.appointment.class_ended_at
           });
         } else {
-          common_vendor.index.__f__("warn", "at pages-biz/appointment/detail.vue:582", "[appointment/detail] 同步打卡状态失败:", res && res.message);
+          common_vendor.index.__f__("warn", "at pages-biz/appointment/detail.vue:600", "[appointment/detail] 同步打卡状态失败:", res && res.message);
         }
       } catch (e) {
-        common_vendor.index.__f__("warn", "at pages-biz/appointment/detail.vue:585", "[appointment/detail] 同步打卡状态异常:", e);
+        common_vendor.index.__f__("warn", "at pages-biz/appointment/detail.vue:603", "[appointment/detail] 同步打卡状态异常:", e);
       }
     },
     handleScroll(e) {
@@ -623,7 +632,7 @@ const _sfc_main = {
         }
         this.couponsLoaded = true;
       } catch (e) {
-        common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:782", "[appointment/detail] 加载优惠券失败:", e);
+        common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:800", "[appointment/detail] 加载优惠券失败:", e);
         this.availableCoupons = [];
         this.couponsLoaded = true;
       } finally {
@@ -695,14 +704,14 @@ const _sfc_main = {
                   common_vendor.index.showToast({ title: previewRes.message || "优惠券不可用", icon: "none" });
                 }
               } catch (e) {
-                common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:864", "试算优惠券失败:", e);
+                common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:882", "试算优惠券失败:", e);
                 common_vendor.index.showToast({ title: "优惠券试算失败，请稍后重试", icon: "none" });
               }
             }, 50);
           }
         });
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:871", "打开优惠券选择失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:889", "打开优惠券选择失败:", error);
         common_vendor.index.showToast({ title: "加载优惠券失败", icon: "none" });
       }
     },
@@ -788,7 +797,7 @@ const _sfc_main = {
                 });
                 return;
               } catch (error) {
-                common_vendor.index.__f__("warn", "at pages-biz/appointment/detail.vue:973", "uni-pay 组件调用失败:", error);
+                common_vendor.index.__f__("warn", "at pages-biz/appointment/detail.vue:991", "uni-pay 组件调用失败:", error);
               }
             }
             common_vendor.index.hideLoading();
@@ -822,7 +831,7 @@ const _sfc_main = {
             }
           } catch (error) {
             common_vendor.index.hideLoading();
-            common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:1017", "支付课程费失败:", error);
+            common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:1035", "支付课程费失败:", error);
             common_vendor.index.showToast({
               title: error.message || "支付失败，请稍后重试",
               icon: "none",
@@ -834,22 +843,22 @@ const _sfc_main = {
     },
     // uni-pay 组件事件：订单创建成功
     onPayCreate(res) {
-      common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1029", "支付订单创建成功:", res);
+      common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1047", "支付订单创建成功:", res);
     },
     // uni-pay 组件事件：支付成功
     async onPaySuccess(res) {
       var _a, _b, _c;
-      common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1033", "[支付成功] uni-pay 回调:", res);
+      common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1051", "[支付成功] uni-pay 回调:", res);
       const isPaid = res.has_paid || res.status === 1 || res.user_order_success;
       if (!isPaid) {
-        common_vendor.index.__f__("warn", "at pages-biz/appointment/detail.vue:1038", "[支付成功] 支付成功事件但状态异常:", res);
+        common_vendor.index.__f__("warn", "at pages-biz/appointment/detail.vue:1056", "[支付成功] 支付成功事件但状态异常:", res);
         return;
       }
       const order_no = res.order_no || ((_a = res.pay_order) == null ? void 0 : _a.order_no);
       const out_trade_no = res.out_trade_no;
       const custom = res.custom || {};
       const order_id = custom.order_id;
-      common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1048", "[支付成功] 订单信息:", {
+      common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1066", "[支付成功] 订单信息:", {
         order_no,
         out_trade_no,
         order_id,
@@ -859,7 +868,7 @@ const _sfc_main = {
         const paymentCreate = common_vendor.tr.importObject("payment-create", { customUI: true });
         let finalOrderNo = order_no;
         if (!finalOrderNo) {
-          common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1063", "[支付成功] 未找到 order_no，通过 appointment_id 查找订单...");
+          common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1081", "[支付成功] 未找到 order_no，通过 appointment_id 查找订单...");
           const orderListRes = await paymentCreate.getOrderList({
             appointment_id: this.appointmentId || custom.appointment_id,
             payment_type: "course_fee",
@@ -869,13 +878,13 @@ const _sfc_main = {
           });
           if (orderListRes.code === 0 && orderListRes.data && orderListRes.data.list && orderListRes.data.list.length > 0) {
             finalOrderNo = orderListRes.data.list[0].order_no;
-            common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1074", "[支付成功] 找到订单:", finalOrderNo);
+            common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1092", "[支付成功] 找到订单:", finalOrderNo);
           }
         }
         if (!finalOrderNo) {
           throw new Error("无法获取订单号，请稍后刷新页面查看支付状态");
         }
-        common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1083", "[支付成功] 更新订单状态，order_no:", finalOrderNo);
+        common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1101", "[支付成功] 更新订单状态，order_no:", finalOrderNo);
         const payRes = await paymentCreate.mockPaySuccess({
           order_no: finalOrderNo,
           out_trade_no,
@@ -883,12 +892,12 @@ const _sfc_main = {
           uni_pay_order_no: order_no
         });
         if (payRes.code === 0) {
-          common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1091", "[支付成功] 数据库更新成功:", {
+          common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1109", "[支付成功] 数据库更新成功:", {
             appointment_status: (_b = payRes.data) == null ? void 0 : _b.appointment_status,
             order_no: finalOrderNo
           });
           if (out_trade_no) {
-            common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1098", "[支付成功] out_trade_no 已通过 mockPaySuccess 保存:", out_trade_no);
+            common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1116", "[支付成功] out_trade_no 已通过 mockPaySuccess 保存:", out_trade_no);
           }
           if (this.appointment) {
             this.appointment.parent_paid = true;
@@ -906,7 +915,7 @@ const _sfc_main = {
           throw new Error(payRes.message || "更新预约状态失败");
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:1122", "[支付成功] 更新数据库失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:1140", "[支付成功] 更新数据库失败:", error);
         if (this.appointment) {
           this.appointment.parent_paid = true;
           this.appointment.status = this.appointment.status === "pending_payment" ? "pending_confirm" : this.appointment.status;
@@ -923,7 +932,7 @@ const _sfc_main = {
     },
     // uni-pay 组件事件：支付失败（包含用户取消）
     onPayFail(err) {
-      common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:1144", "支付失败:", err);
+      common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:1162", "支付失败:", err);
       const msg = err && err.errMsg ? err.errMsg : "";
       if (msg.includes("cancel")) {
         common_vendor.index.redirectTo({
@@ -969,7 +978,7 @@ const _sfc_main = {
         }
       } catch (error) {
         common_vendor.index.hideLoading();
-        common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:1197", "获取会话失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:1215", "获取会话失败:", error);
         common_vendor.index.showToast({
           title: "无法加载聊天会话，请稍后重试",
           icon: "none"
@@ -999,7 +1008,7 @@ const _sfc_main = {
           url,
           success: resetFlag,
           fail: (err) => {
-            common_vendor.index.__f__("warn", "at pages-biz/appointment/detail.vue:1227", `[appointment/detail] ${method} 评价页失败:`, err);
+            common_vendor.index.__f__("warn", "at pages-biz/appointment/detail.vue:1245", `[appointment/detail] ${method} 评价页失败:`, err);
             if (method === "navigateTo") {
               common_vendor.index.redirectTo({
                 url,
@@ -1007,7 +1016,7 @@ const _sfc_main = {
                 fail: (redirectErr) => {
                   resetFlag();
                   common_vendor.index.showToast({ title: "打开评价页失败，请稍后重试", icon: "none" });
-                  common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:1235", "[appointment/detail] redirectTo 评价页失败:", redirectErr);
+                  common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:1253", "[appointment/detail] redirectTo 评价页失败:", redirectErr);
                 }
               });
               return;
@@ -1095,7 +1104,7 @@ const _sfc_main = {
       }
       try {
         common_vendor.index.showLoading({ title: "查找订单中...", mask: true });
-        common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1327", "[申请退款] 开始查找订单, appointment_id:", this.appointmentId);
+        common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1345", "[申请退款] 开始查找订单, appointment_id:", this.appointmentId);
         const paymentCreate = common_vendor.tr.importObject("payment-create", { customUI: true });
         const orderRes = await paymentCreate.getOrderList({
           appointment_id: this.appointmentId,
@@ -1105,7 +1114,7 @@ const _sfc_main = {
           page: 1,
           pageSize: 10
         });
-        common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1339", "[申请退款] 方法1-云对象查询结果:", {
+        common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1357", "[申请退款] 方法1-云对象查询结果:", {
           code: orderRes.code,
           message: orderRes.message,
           hasData: ((_b = (_a = orderRes.data) == null ? void 0 : _a.list) == null ? void 0 : _b.length) > 0,
@@ -1114,7 +1123,7 @@ const _sfc_main = {
         });
         common_vendor.index.hideLoading();
         if (orderRes.code !== 0) {
-          common_vendor.index.__f__("warn", "at pages-biz/appointment/detail.vue:1350", "[申请退款] 方法1查询失败，尝试方法2");
+          common_vendor.index.__f__("warn", "at pages-biz/appointment/detail.vue:1368", "[申请退款] 方法1查询失败，尝试方法2");
           throw new Error(orderRes.message || "查询订单失败");
         }
         let paidOrder = null;
@@ -1127,7 +1136,7 @@ const _sfc_main = {
               (order) => order.status !== "pending" && order.status !== "unpaid" && order.status !== "cancelled"
             );
           }
-          common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1371", "[申请退款] 方法1-找到的订单:", paidOrder ? {
+          common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1389", "[申请退款] 方法1-找到的订单:", paidOrder ? {
             order_id: paidOrder._id,
             order_no: paidOrder.order_no,
             status: paidOrder.status,
@@ -1140,7 +1149,7 @@ const _sfc_main = {
             const refundRes = await refundObj.getDetail({ order_id: paidOrder._id });
             if (refundRes.code === 0 && refundRes.data) {
               const refund = refundRes.data;
-              common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1387", "[申请退款] 已存在退款申请:", {
+              common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1405", "[申请退款] 已存在退款申请:", {
                 refund_id: refund._id,
                 status: refund.status
               });
@@ -1173,14 +1182,14 @@ const _sfc_main = {
               }
             }
           } catch (error) {
-            common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1421", "[申请退款] 查询退款记录（无记录）:", error.message);
+            common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1439", "[申请退款] 查询退款记录（无记录）:", error.message);
           }
-          common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1425", "[申请退款] 跳转到退款页面, order_id:", paidOrder._id);
+          common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1443", "[申请退款] 跳转到退款页面, order_id:", paidOrder._id);
           common_vendor.index.navigateTo({
             url: `/pages/order/refund?id=${paidOrder._id}`
           });
         } else {
-          common_vendor.index.__f__("warn", "at pages-biz/appointment/detail.vue:1431", "[申请退款] 方法1未找到订单，尝试方法2-直接查询数据库", {
+          common_vendor.index.__f__("warn", "at pages-biz/appointment/detail.vue:1449", "[申请退款] 方法1未找到订单，尝试方法2-直接查询数据库", {
             appointment_id: this.appointmentId,
             parent_paid: this.appointment.parent_paid,
             orders: (_f = orderRes.data) == null ? void 0 : _f.list
@@ -1191,7 +1200,7 @@ const _sfc_main = {
               appointment_id: this.appointmentId,
               order_type: "course_fee"
             }).orderBy("create_time", "desc").limit(5).get();
-            common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1448", "[申请退款] 方法2-直接查询结果:", {
+            common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1466", "[申请退款] 方法2-直接查询结果:", {
               count: ((_g = directOrderRes.data) == null ? void 0 : _g.length) || 0,
               orders: (_h = directOrderRes.data) == null ? void 0 : _h.map((o) => ({
                 _id: o._id,
@@ -1213,7 +1222,7 @@ const _sfc_main = {
               if (!foundOrder) {
                 foundOrder = directOrderRes.data[0];
               }
-              common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1473", "[申请退款] 方法2-找到订单:", {
+              common_vendor.index.__f__("log", "at pages-biz/appointment/detail.vue:1491", "[申请退款] 方法2-找到订单:", {
                 order_id: foundOrder._id,
                 order_no: foundOrder.order_no,
                 status: foundOrder.status,
@@ -1224,10 +1233,10 @@ const _sfc_main = {
               });
               return;
             } else {
-              common_vendor.index.__f__("warn", "at pages-biz/appointment/detail.vue:1486", "[申请退款] 方法2也未找到订单");
+              common_vendor.index.__f__("warn", "at pages-biz/appointment/detail.vue:1504", "[申请退款] 方法2也未找到订单");
             }
           } catch (dbError) {
-            common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:1489", "[申请退款] 方法2-直接查询失败:", {
+            common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:1507", "[申请退款] 方法2-直接查询失败:", {
               error: dbError,
               message: dbError.message
             });
@@ -1251,7 +1260,7 @@ const _sfc_main = {
         }
       } catch (error) {
         common_vendor.index.hideLoading();
-        common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:1504", "[申请退款] 查找订单失败:", {
+        common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:1522", "[申请退款] 查找订单失败:", {
           error,
           message: error.message,
           appointment_id: this.appointmentId
@@ -1271,7 +1280,7 @@ const _sfc_main = {
       }
       common_vendor.index.showModal({
         title: "确认试课不满意",
-        content: "确认本次试课不满意？\n\n· 教师获得 70% 试课费；\n· 您将获得 30% 试课费自动退款；\n· 教师之前支付的信息费由平台收取，不退回；\n· 教师可再次向您发起试课邀请。",
+        content: "确认本次试课不满意？\n\n· 教师获得试课费的 70%；\n· 您支付的实际金额中，超出教师所得的部分会原路退回；\n· 若您使用了优惠券，优惠券一并返还；\n· 教师之前支付的信息费全额退回，聊天权限关闭；\n· 教师可再次向您发起试课邀请。",
         confirmText: "确认不满意",
         cancelText: "再想想",
         success: async (res) => {
@@ -1285,7 +1294,11 @@ const _sfc_main = {
               fail_reason: "试课不满意"
             });
             if (result.code === 0) {
-              common_vendor.index.showToast({ title: "已确认结果", icon: "success" });
+              common_vendor.index.showModal({
+                title: "试课结果已确认",
+                content: result.message || "已确认试课不满意，费用已按规则结算",
+                showCancel: false
+              });
               if (this.appointment) {
                 this.appointment.status = "completed";
                 this.appointment.trial_result = "fail";
@@ -1297,7 +1310,7 @@ const _sfc_main = {
               common_vendor.index.showToast({ title: result.message || "操作失败", icon: "none" });
             }
           } catch (error) {
-            common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:1551", "试课不满意确认失败:", error);
+            common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:1573", "试课不满意确认失败:", error);
             common_vendor.index.showToast({ title: "操作失败，请稍后重试", icon: "none" });
           }
         }
@@ -1311,7 +1324,7 @@ const _sfc_main = {
       const isTrial = this.appointment && this.appointment.course_type === "trial";
       common_vendor.index.showModal({
         title: isTrial ? "确认试课成功" : "确认课程完成",
-        content: isTrial ? "确认本次试课成功？\n\n· 您支付的试课费 100% 结算给教师；\n· 教师之前支付的信息费由平台收取，不退回；\n· 确认后您可以发表评价。" : "确认课程已顺利完成？确认后将开启评价。",
+        content: isTrial ? "确认本次试课成功？\n\n· 您支付的试课费 100% 结算给教师；\n· 教师之前支付的信息费由平台收取；\n· 确认后您可以发表评价。" : "确认课程已顺利完成？确认后将开启评价。",
         confirmText: "确认",
         success: async (res) => {
           if (!res.confirm)
@@ -1334,7 +1347,7 @@ const _sfc_main = {
               common_vendor.index.showToast({ title: result.message || "确认失败", icon: "none" });
             }
           } catch (error) {
-            common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:1590", "确认课程完成失败:", error);
+            common_vendor.index.__f__("error", "at pages-biz/appointment/detail.vue:1612", "确认课程完成失败:", error);
             common_vendor.index.showToast({ title: "确认失败，请稍后重试", icon: "none" });
           }
         }
@@ -1343,9 +1356,10 @@ const _sfc_main = {
   }
 };
 if (!Array) {
+  const _component_trial_settlement_card = common_vendor.resolveComponent("trial-settlement-card");
   const _component_attendance_progress_card = common_vendor.resolveComponent("attendance-progress-card");
   const _easycom_uni_pay2 = common_vendor.resolveComponent("uni-pay");
-  (_component_attendance_progress_card + _easycom_uni_pay2)();
+  (_component_trial_settlement_card + _component_attendance_progress_card + _easycom_uni_pay2)();
 }
 const _easycom_uni_pay = () => "../../uni_modules/uni-pay/components/uni-pay/uni-pay.js";
 if (!Math) {
@@ -1390,9 +1404,16 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
   } : {}, {
     C: $data.appointment.course_type === "trial"
   }, $data.appointment.course_type === "trial" ? {} : {}, {
-    D: $options.showAttendanceProgress
-  }, $options.showAttendanceProgress ? {
+    D: $data.appointment.settlement
+  }, $data.appointment.settlement ? {
     E: common_vendor.p({
+      settlement: $data.appointment.settlement,
+      role: "parent"
+    })
+  } : {}, {
+    F: $options.showAttendanceProgress
+  }, $options.showAttendanceProgress ? {
+    G: common_vendor.p({
       ["class-started-at"]: $data.appointment.class_started_at || null,
       ["class-started-location"]: $data.appointment.class_started_location || null,
       ["class-ended-at"]: $data.appointment.class_ended_at || null,
@@ -1400,48 +1421,48 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
       ["schedule-end-ts"]: $options.scheduleEndTs
     })
   } : {}, {
-    F: $options.hasActionButtons
+    H: $options.hasActionButtons
   }, $options.hasActionButtons ? common_vendor.e({
-    G: $options.canPayCourse
+    I: $options.canPayCourse
   }, $options.canPayCourse ? {
-    H: common_vendor.t($options.payButtonText),
-    I: common_vendor.o((...args) => $options.handlePay && $options.handlePay(...args))
+    J: common_vendor.t($options.payButtonText),
+    K: common_vendor.o((...args) => $options.handlePay && $options.handlePay(...args))
   } : {}, {
-    J: $options.canShowConfirmButton
+    L: $options.canShowConfirmButton
   }, $options.canShowConfirmButton ? {
-    K: common_vendor.t($data.appointment.course_type === "trial" ? "去评价并确认结果" : "去评价并确认完成"),
-    L: common_vendor.o((...args) => $options.goReviewAndConfirm && $options.goReviewAndConfirm(...args))
+    M: common_vendor.t($data.appointment.course_type === "trial" ? "去评价并确认结果" : "去评价并确认完成"),
+    N: common_vendor.o((...args) => $options.goReviewAndConfirm && $options.goReviewAndConfirm(...args))
   } : $options.canShowWaitingClockOut ? {} : {}, {
-    M: $options.canShowWaitingClockOut,
-    N: $data.appointment.status === "completed" && !$data.appointment.has_review
+    O: $options.canShowWaitingClockOut,
+    P: $data.appointment.status === "completed" && !$data.appointment.has_review
   }, $data.appointment.status === "completed" && !$data.appointment.has_review ? {
-    O: common_vendor.o((...args) => $options.createReview && $options.createReview(...args))
+    Q: common_vendor.o((...args) => $options.createReview && $options.createReview(...args))
   } : {}, {
-    P: $options.canRefund
+    R: $options.canRefund
   }, $options.canRefund ? {
-    Q: common_vendor.o((...args) => $options.handleRefund && $options.handleRefund(...args))
+    S: common_vendor.o((...args) => $options.handleRefund && $options.handleRefund(...args))
   } : {}, {
-    R: $options.canRepairTeacherPay
+    T: $options.canRepairTeacherPay
   }, $options.canRepairTeacherPay ? {
-    S: common_vendor.t($data.repairingTeacherPay ? "补打款处理中..." : "补打教师课酬（70%转微信）"),
-    T: $data.repairingTeacherPay,
-    U: common_vendor.o((...args) => $options.handleRepairTeacherPay && $options.handleRepairTeacherPay(...args))
+    U: common_vendor.t($data.repairingTeacherPay ? "补打款处理中..." : "补打教师课酬（70%转微信）"),
+    V: $data.repairingTeacherPay,
+    W: common_vendor.o((...args) => $options.handleRepairTeacherPay && $options.handleRepairTeacherPay(...args))
   } : {}, {
-    V: $data.appointment.status === "pending_confirm" && !$options.canPayCourse && !$options.isParentPaid
+    X: $data.appointment.status === "pending_confirm" && !$options.canPayCourse && !$options.isParentPaid
   }, $data.appointment.status === "pending_confirm" && !$options.canPayCourse && !$options.isParentPaid ? {
-    W: common_vendor.o((...args) => $options.contactTeacher && $options.contactTeacher(...args))
+    Y: common_vendor.o((...args) => $options.contactTeacher && $options.contactTeacher(...args))
   } : {}) : {}, {
-    X: common_vendor.sr("pay", "29fd91c8-1"),
-    Y: common_vendor.o($options.onPaySuccess),
-    Z: common_vendor.o($options.onPayCreate),
-    aa: common_vendor.o($options.onPayFail),
-    ab: common_vendor.p({
+    Z: common_vendor.sr("pay", "29fd91c8-2"),
+    aa: common_vendor.o($options.onPaySuccess),
+    ab: common_vendor.o($options.onPayCreate),
+    ac: common_vendor.o($options.onPayFail),
+    ad: common_vendor.p({
       height: "70vh",
       ["to-success-page"]: false,
       ["return-url"]: "/pages-biz/appointment/detail",
       logo: "/static/logo.png"
     }),
-    ac: $options.hasActionButtons ? 1 : ""
+    ae: $options.hasActionButtons ? 1 : ""
   });
 }
 const MiniProgramPage = /* @__PURE__ */ common_vendor._export_sfc(_sfc_main, [["render", _sfc_render], ["__scopeId", "data-v-29fd91c8"]]);

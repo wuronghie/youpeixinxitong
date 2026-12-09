@@ -1299,8 +1299,8 @@ export default {
 			const discount = Number(this.couponDiscountAmount || 0)
 			const payableAmount = Number(this.payableInfoFeeAmount || 0)
 			const confirmContent = hasCouponPreview
-				? `信息费：¥${Number(this.infoFeeAmount || 0).toFixed(2)}\n优惠券减免：-¥${discount.toFixed(2)}\n应付金额：¥${payableAmount.toFixed(2)}\n\n支付后可开启与家长的聊天。\n信息费由平台收取，试课成功或失败均不退回。`
-				: `支付${this.infoFeeAmount}元信息费（= 课时费 × 2，一节 2 小时）后可开启与家长的聊天。\n信息费由平台收取，试课成功或失败均不退回。`
+				? `信息费：¥${Number(this.infoFeeAmount || 0).toFixed(2)}\n优惠券减免：-¥${discount.toFixed(2)}\n应付金额：¥${payableAmount.toFixed(2)}\n\n支付后可开启与家长的聊天。\n试课成功后信息费归平台收取；试课不满意则信息费全额退回给您（所用优惠券一并返还），聊天权限关闭。`
+				: `支付${this.infoFeeAmount}元信息费（= 课时费 × 2，一节 2 小时）后可开启与家长的聊天。\n试课成功后信息费归平台收取；试课不满意则信息费全额退回给您，聊天权限关闭。`
 
 			uni.showModal({
 				title: '支付信息费',

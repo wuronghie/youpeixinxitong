@@ -1,9 +1,8 @@
 "use strict";
 const common_vendor = require("../common/vendor.js");
 const utils_trialConfirmReminder = require("./trialConfirmReminder.js");
+const utils_badges = require("./badges.js");
 const CHAT_PUSH_EVENT = "chat:push";
-const CHAT_BADGE_EVENT = "chat:badge";
-const CHAT_UNREAD_STORAGE_KEY = "chat_unread_count";
 const APP_PUSH_TYPES = {
   CHAT_NEW: "chat_new",
   SYSTEM_MESSAGE: "system_message",
@@ -13,13 +12,12 @@ let bindInFlight = null;
 let lastBoundCid = "";
 let listenerReady = false;
 const listeners = /* @__PURE__ */ new Set();
-const badgeListeners = /* @__PURE__ */ new Set();
 const appPushListeners = /* @__PURE__ */ new Set();
 function log(...args) {
-  common_vendor.index.__f__("log", "at utils/chatPush.js:25", "[chatPush]", ...args);
+  common_vendor.index.__f__("log", "at utils/chatPush.js:23", "[chatPush]", ...args);
 }
 function warn(...args) {
-  common_vendor.index.__f__("warn", "at utils/chatPush.js:29", "[chatPush]", ...args);
+  common_vendor.index.__f__("warn", "at utils/chatPush.js:27", "[chatPush]", ...args);
 }
 function onChatPush(handler) {
   if (typeof handler !== "function")
@@ -47,16 +45,6 @@ function offAppPush(handler) {
     if (item.fn === handler)
       appPushListeners.delete(item);
   }
-}
-function onChatBadge(handler) {
-  if (typeof handler !== "function")
-    return;
-  badgeListeners.add(handler);
-}
-function offChatBadge(handler) {
-  if (!handler)
-    return;
-  badgeListeners.delete(handler);
 }
 function emitAppPush(payload) {
   if (!payload || !payload.type)
@@ -86,44 +74,11 @@ function emitChatPush(payload) {
   } catch (e) {
   }
 }
-function emitChatBadge(count) {
-  const n = Math.max(0, Number(count) || 0);
-  try {
-    common_vendor.index.setStorageSync(CHAT_UNREAD_STORAGE_KEY, n);
-  } catch (e) {
-  }
-  log("分发 chat:badge →", n, "角标监听数=", badgeListeners.size);
-  badgeListeners.forEach((fn) => {
-    try {
-      fn(n);
-    } catch (e) {
-      warn("角标监听执行失败:", e);
-    }
-  });
-  try {
-    common_vendor.index.$emit(CHAT_BADGE_EVENT, n);
-  } catch (e) {
-  }
-}
-function getCachedUnreadCount() {
-  try {
-    return Math.max(0, Number(common_vendor.index.getStorageSync(CHAT_UNREAD_STORAGE_KEY) || 0));
-  } catch (e) {
-    return 0;
-  }
-}
 async function refreshBadgeAfterPush(reason) {
-  var _a;
   log("开始刷新角标，原因=", reason);
   try {
-    const chatSend = common_vendor.tr.importObject("chat-send", { customUI: true });
-    const res = await chatSend.pollUpdates({ mode: "badge" });
-    log("角标 pollUpdates 结果=", res);
-    if (res && res.code === 0) {
-      const count = Math.max(0, Number(((_a = res.data) == null ? void 0 : _a.unreadMessages) || 0));
-      emitChatBadge(count);
-      return count;
-    }
+    const snapshot = await utils_badges.refreshBadges({ force: true });
+    return Number(snapshot && snapshot.chat) || 0;
   } catch (e) {
     warn("刷新角标失败:", e);
   }
@@ -258,7 +213,13 @@ function setupChatPushListener() {
     emitAppPush(payload);
     if (payload.type === APP_PUSH_TYPES.CHAT_NEW) {
       emitChatPush(payload);
+      utils_badges.hintBadge("chat");
       refreshBadgeAfterPush("onPushMessage");
+    }
+    if (payload.type === APP_PUSH_TYPES.SYSTEM_MESSAGE) {
+      utils_badges.hintBadge("system");
+      utils_badges.refreshBadges({ force: true }).catch(() => {
+      });
     }
     if (payload.type === APP_PUSH_TYPES.APPOINTMENT_UPDATE) {
       const needRemind = payload.action === "clock_out" || payload.status === "in_progress";
@@ -271,12 +232,9 @@ function setupChatPushListener() {
 exports.APP_PUSH_TYPES = APP_PUSH_TYPES;
 exports.bindPushClientId = bindPushClientId;
 exports.clearBoundPushClientId = clearBoundPushClientId;
-exports.getCachedUnreadCount = getCachedUnreadCount;
 exports.offAppPush = offAppPush;
-exports.offChatBadge = offChatBadge;
 exports.offChatPush = offChatPush;
 exports.onAppPush = onAppPush;
-exports.onChatBadge = onChatBadge;
 exports.onChatPush = onChatPush;
 exports.refreshChatBadge = refreshChatBadge;
 exports.setupChatPushListener = setupChatPushListener;

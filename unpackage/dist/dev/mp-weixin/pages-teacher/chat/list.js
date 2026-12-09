@@ -5,6 +5,7 @@ const utils_mockData = require("../../utils/mockData.js");
 const utils_pullRefreshMixin = require("../../utils/pullRefreshMixin.js");
 const utils_chatPoll = require("../../utils/chatPoll.js");
 const utils_chatPush = require("../../utils/chatPush.js");
+const utils_badges = require("../../utils/badges.js");
 const card = () => "../../components/common/card.js";
 const TeacherTabBar = () => "../components/TeacherTabBar.js";
 const _sfc_main = {
@@ -77,7 +78,7 @@ const _sfc_main = {
       if (this._onChatPush)
         return;
       this._onChatPush = (payload) => {
-        common_vendor.index.__f__("log", "at pages-teacher/chat/list.vue:151", "[teacher-chat-list] 收到 push，刷新列表", payload);
+        common_vendor.index.__f__("log", "at pages-teacher/chat/list.vue:152", "[teacher-chat-list] 收到 push，刷新列表", payload);
         this.refreshConversationsSilently();
       };
       utils_chatPush.onChatPush(this._onChatPush);
@@ -145,13 +146,13 @@ const _sfc_main = {
           this.$nextTick(() => this.loadConversations());
         }
       } catch (e) {
-        common_vendor.index.__f__("error", "at pages-teacher/chat/list.vue:220", "[teacher-chat-list] 静默刷新失败:", e);
+        common_vendor.index.__f__("error", "at pages-teacher/chat/list.vue:221", "[teacher-chat-list] 静默刷新失败:", e);
       } finally {
         this.silentPolling = false;
       }
     },
     async refreshData() {
-      common_vendor.index.__f__("log", "at pages-teacher/chat/list.vue:226", "[teacher-chat-list] 下拉刷新：重新加载会话列表");
+      common_vendor.index.__f__("log", "at pages-teacher/chat/list.vue:227", "[teacher-chat-list] 下拉刷新：重新加载会话列表");
       await this.loadConversations(true);
     },
     resetAndLoad() {
@@ -224,7 +225,7 @@ const _sfc_main = {
           common_vendor.index.showToast({ title: res.message || "加载会话失败", icon: "none" });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-teacher/chat/list.vue:297", "加载会话列表失败:", error);
+        common_vendor.index.__f__("error", "at pages-teacher/chat/list.vue:298", "加载会话列表失败:", error);
         common_vendor.index.showToast({ title: "加载失败，请稍后重试", icon: "none" });
       } finally {
         this.loading = false;
@@ -240,6 +241,7 @@ const _sfc_main = {
       const unreadConversations = this.list.filter((item) => item.unread_count > 0).length;
       const unreadMessages = this.list.reduce((sum, item) => sum + Number(item.unread_count || 0), 0);
       this.stats = { total, unreadConversations, unreadMessages };
+      utils_badges.setBadge("chat", unreadMessages);
     },
     filterList() {
       let filtered = [...this.list];

@@ -31,6 +31,11 @@
           >
             <text class="badge-text">{{ unreadBadgeText }}</text>
           </view>
+          <!-- 我的：系统通知或优惠券有新内容时只亮红点 -->
+          <view
+            v-else-if="item.key === 'user' && mineHasNew"
+            class="dot"
+          ></view>
         </view>
         <text class="label">{{ item.label }}</text>
       </template>
@@ -40,8 +45,7 @@
 
 <script>
 import { getIconUrl, getRecruitmentIconUrl } from '@/utils/imageConfig.js'
-import { CHAT_POLL_ENABLED, CHAT_POLL_INTERVAL } from '@/utils/chatPoll.js'
-import { onChatPush, offChatPush, onChatBadge, offChatBadge, getCachedUnreadCount } from '@/utils/chatPush.js'
+import { onBadges, offBadges, getBadges, refreshBadges } from '@/utils/badges.js'
 
 export default {
   name: 'TeacherTabBar',
@@ -92,7 +96,8 @@ export default {
 					}
 				],
 				unreadChatCount: 0,
-				badgePollTimer: null
+				unreadSystemCount: 0,
+				unreadCouponCount: 0
 			}
 		},
   computed: {
@@ -100,73 +105,43 @@ export default {
       const n = Number(this.unreadChatCount || 0)
       if (n <= 0) return ''
       return n > 99 ? '99+' : String(n)
+    },
+    mineHasNew() {
+      return Number(this.unreadSystemCount || 0) + Number(this.unreadCouponCount || 0) > 0
     }
   },
   mounted() {
-    this.unreadChatCount = getCachedUnreadCount()
-    this.bindChatPush()
-    if (CHAT_POLL_ENABLED) {
-      this.loadUnreadChat()
-      this.startBadgePolling()
-    }
+    // 先用缓存值渲染，避免首屏闪一下无角标
+    const cached = getBadges()
+    this.unreadChatCount = cached.chat
+    this.unreadSystemCount = cached.system
+    this.unreadCouponCount = cached.coupon
+    this.bindBadges()
+    // 每次进入带底边栏的页面都向服务端对齐一次
+    refreshBadges({ role: 'teacher', force: true })
   },
   beforeUnmount() {
-    this.stopBadgePolling()
-    this.unbindChatPush()
+    this.unbindBadges()
   },
   // #ifndef VUE3
   beforeDestroy() {
-    this.stopBadgePolling()
-    this.unbindChatPush()
+    this.unbindBadges()
   },
   // #endif
   methods: {
-    bindChatPush() {
-      if (this._onChatPush) return
-      this._onChatPush = (payload) => {
-        console.log('[TeacherTabBar] 收到 push，刷新角标', payload)
-        this.loadUnreadChat()
+    bindBadges() {
+      if (this._onBadges) return
+      this._onBadges = (snapshot) => {
+        this.unreadChatCount = Math.max(0, Number(snapshot.chat) || 0)
+        this.unreadSystemCount = Math.max(0, Number(snapshot.system) || 0)
+        this.unreadCouponCount = Math.max(0, Number(snapshot.coupon) || 0)
       }
-      this._onChatBadge = (count) => {
-        console.log('[TeacherTabBar] 收到 badge 事件', count)
-        this.unreadChatCount = Math.max(0, Number(count) || 0)
-      }
-      onChatPush(this._onChatPush)
-      onChatBadge(this._onChatBadge)
+      onBadges(this._onBadges)
     },
-    unbindChatPush() {
-      if (this._onChatPush) {
-        offChatPush(this._onChatPush)
-        this._onChatPush = null
-      }
-      if (this._onChatBadge) {
-        offChatBadge(this._onChatBadge)
-        this._onChatBadge = null
-      }
-    },
-    startBadgePolling() {
-      this.stopBadgePolling()
-      if (!CHAT_POLL_ENABLED) return
-      this.badgePollTimer = setInterval(() => {
-        this.loadUnreadChat()
-      }, CHAT_POLL_INTERVAL.badge)
-    },
-    stopBadgePolling() {
-      if (this.badgePollTimer) {
-        clearInterval(this.badgePollTimer)
-        this.badgePollTimer = null
-      }
-    },
-    async loadUnreadChat() {
-      try {
-        const chatSend = uniCloud.importObject('chat-send', { customUI: true })
-        const res = await chatSend.pollUpdates({ mode: 'badge' })
-        console.log('[TeacherTabBar] loadUnreadChat=', res)
-        if (res.code === 0) {
-          this.unreadChatCount = Math.max(0, Number(res.data?.unreadMessages || 0))
-        }
-      } catch (e) {
-        this.unreadChatCount = 0
+    unbindBadges() {
+      if (this._onBadges) {
+        offBadges(this._onBadges)
+        this._onBadges = null
       }
     },
     handleClick(item) {
@@ -275,6 +250,19 @@ export default {
   right: -28rpx;
   min-width: 36rpx;
   padding: 0 8rpx;
+}
+
+/* 「我的」纯红点：有新系统通知或优惠券 */
+.dot {
+  position: absolute;
+  top: -4rpx;
+  right: -10rpx;
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 50%;
+  background: #fa5151;
+  border: 2rpx solid #ffffff;
+  box-sizing: border-box;
 }
 
 .badge-text {

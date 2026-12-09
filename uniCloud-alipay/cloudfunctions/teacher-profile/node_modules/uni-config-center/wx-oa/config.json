@@ -9,6 +9,7 @@
     "check_out": "teSbnrrB89rmZJ1oSETMZNgDA3VLr3YiHHXTjcf4SpE",
     "new_chat": "btcgyTDHTfLiYb2WXmwgqiNzdMLglLeRAgKwSWX4GkM",
     "appointment_success": "f8ayRdkNq-pYOe9gdXNz9OpIFZfKBKhpxfyQZ7_pKoM",
+    "appointment_done": "f8ayRdkNq-pYOe9gdXNz9OpIFZfKBKhpxfyQZ7_pKoM",
     "class_remind": "c4Pw9vfdfDNLhuwdh_IVLmVAGGbOdigVus6bYfzh6UE",
     "review_remind": "btcgyTDHTfLiYb2WXmwgqiNzdMLglLeRAgKwSWX4GkM"
   },
@@ -36,6 +37,12 @@
       "time10": "date",
       "phrase17": "type",
       "thing18": "project"
+    },
+    "appointment_done": {
+      "character_string9": "order_no",
+      "time10": "date",
+      "phrase17": "status",
+      "thing18": "tip"
     },
     "class_remind": {
       "thing9": "visitor_name",

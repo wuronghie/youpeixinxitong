@@ -204,6 +204,7 @@
 	flex: 1;
 }
 .menu-ico.data-v-9007a54d {
+	position: relative;
 	width: 56rpx;
 	height: 56rpx;
 	border-radius: 16rpx;
@@ -213,6 +214,17 @@
 	justify-content: center;
 	margin-right: 20rpx;
 	flex-shrink: 0;
+}
+.menu-dot.data-v-9007a54d {
+	position: absolute;
+	top: -4rpx;
+	right: -4rpx;
+	width: 14rpx;
+	height: 14rpx;
+	border-radius: 50%;
+	background: #FA5151;
+	border: 2rpx solid #FFFFFF;
+	box-sizing: border-box;
 }
 .menu-ico-img.data-v-9007a54d {
 	width: 32rpx;

@@ -190,6 +190,10 @@
 	font-size: 26rpx;
 	color: #5C6370;
 	line-height: 1.6;
+	/* 教师自我介绍/评价含 \n 换行，需保留；长数字或链接无断点，需强制折行避免溢出裁切 */
+	white-space: pre-wrap;
+	word-break: break-word;
+	overflow-wrap: break-word;
 }
 .chip-row.data-v-dcff835d {
 	display: flex;

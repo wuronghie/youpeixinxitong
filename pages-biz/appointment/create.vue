@@ -28,7 +28,7 @@
 
 			<view v-else class="section-card">
 				<text class="section-title">试课邀请</text>
-				<text class="intro">老师邀请您预约试课。2 小时试课，不满意可退 30%。</text>
+				<text class="intro">老师邀请您预约试课。2 小时试课，不满意时教师收取原价 70%，超出部分原路退回。</text>
 				<view class="form-row last">
 					<text class="form-label">试课费用</text>
 					<text class="form-price">¥{{ trialPrice }}</text>
@@ -119,7 +119,7 @@
 					<text class="form-label">优惠券</text>
 					<text class="form-em">支付时在详情页选择</text>
 				</view>
-				<text class="hint">{{ formData.courseType === 'trial' ? '试课为 2 小时价格。不满意可退 30%，其余 70% 结算给教师。' : '优惠券请在预约详情支付前选择，本页不选券。' }}</text>
+				<text class="hint">{{ formData.courseType === 'trial' ? '试课为 2 小时价格。不满意时教师收取原价 70%，您实付中超出部分原路退回（用券抵扣部分返还优惠券）。' : '优惠券请在预约详情支付前选择，本页不选券。' }}</text>
 			</view>
 
 			<view class="scroll-spacer"></view>
@@ -634,7 +634,9 @@ export default {
 				const appointmentCreateObj = uniCloud.importObject('appointment-create', { customUI: true })
 				// 构建基础参数对象
 				const baseParams = {
-					teacher_id: this.teacherInfo.teacher_id || this.teacherUid || this.teacherProfileId,
+					// teacher_id 必须是教师用户ID（uni-id-users._id），不能用教师档案 _id 兜底，
+					// 否则结算打款会报「用户信息不存在」
+					teacher_id: this.teacherUid || this.teacherInfo.teacher_id || '',
 					course_type: this.formData.courseType === 'trial' ? 'trial' : 'regular',
 					date: this.formData.date,
 					start_time: this.formData.time,

@@ -4,6 +4,7 @@ const utils_mockData = require("../../utils/mockData.js");
 const utils_pullRefreshMixin = require("../../utils/pullRefreshMixin.js");
 const utils_imageConfig = require("../../utils/imageConfig.js");
 const utils_auth = require("../../utils/auth.js");
+const utils_displayName = require("../../utils/displayName.js");
 const utils_wxPhone = require("../../utils/wxPhone.js");
 const utils_location = require("../../utils/location.js");
 const pages_common_utils_wxContentSecurity = require("./utils/wxContentSecurity.js");
@@ -27,6 +28,7 @@ const _sfc_main = {
         avatar: "",
         avatarFileId: "",
         nickname: "",
+        real_name: "",
         phone: "",
         student_name: "",
         student_gender: "",
@@ -58,8 +60,14 @@ const _sfc_main = {
     hasBoundPhone() {
       return utils_wxPhone.isValidCnMobile(this.formData.phone);
     },
+    /**
+     * 昵称输入类型：仅微信小程序支持 type="nickname"（可一键填入微信昵称）
+     */
+    nameInputType() {
+      return "nickname";
+    },
     heroName() {
-      return this.formData.nickname || this.formData.student_name || "家长用户";
+      return utils_displayName.pickRealName(this.formData.real_name, this.formData.nickname) || this.formData.student_name || "家长用户";
     },
     heroSubtitle() {
       if (this.role !== "parent") {
@@ -116,7 +124,7 @@ const _sfc_main = {
   methods: {
     displayImageUrl: utils_imageConfig.displayImageUrl,
     async refreshData() {
-      common_vendor.index.__f__("log", "at pages/common/register.vue:278", "[register] 下拉刷新：重新加载资料");
+      common_vendor.index.__f__("log", "at pages/common/register.vue:308", "[register] 下拉刷新：重新加载资料");
       await this.initPage(true);
     },
     async initPage(fromPullDown = false) {
@@ -126,7 +134,7 @@ const _sfc_main = {
       try {
         await this.fetchProfile();
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/common/register.vue:288", "初始化家长资料失败:", error);
+        common_vendor.index.__f__("error", "at pages/common/register.vue:318", "初始化家长资料失败:", error);
       } finally {
         if (fromPullDown) {
           common_vendor.index.stopPullDownRefresh();
@@ -135,6 +143,7 @@ const _sfc_main = {
       }
     },
     async fetchProfile() {
+      var _a;
       if (this.useMock) {
         await new Promise((resolve) => setTimeout(resolve, 300));
         const data = utils_mockData.mockUserInfo || {};
@@ -153,7 +162,7 @@ const _sfc_main = {
           this.fillFormFromProfile(profile);
           const nextStored = {
             ...stored,
-            nickname: profile.nickname || stored.nickname,
+            nickname: ((_a = profile.parent_info) == null ? void 0 : _a.real_name) || profile.nickname || stored.nickname,
             avatar: profile.avatar || stored.avatar,
             role: profile.role || stored.role,
             parent_info: profile.parent_info || stored.parent_info || {},
@@ -162,7 +171,7 @@ const _sfc_main = {
           };
           common_vendor.index.setStorageSync("userInfo", nextStored);
         } else {
-          common_vendor.index.__f__("warn", "at pages/common/register.vue:325", "获取用户信息失败，使用本地存储信息:", res.message);
+          common_vendor.index.__f__("warn", "at pages/common/register.vue:355", "获取用户信息失败，使用本地存储信息:", res.message);
           if (stored.uid) {
             this.fillFormFromProfile({
               nickname: stored.nickname || "",
@@ -174,7 +183,7 @@ const _sfc_main = {
           }
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/common/register.vue:338", "获取家长资料失败:", error);
+        common_vendor.index.__f__("error", "at pages/common/register.vue:368", "获取家长资料失败:", error);
         const stored2 = common_vendor.index.getStorageSync("userInfo") || {};
         if (stored2.uid) {
           this.fillFormFromProfile({
@@ -211,6 +220,7 @@ const _sfc_main = {
         avatar: avatarUrl || defaultAvatar,
         avatarFileId: avatarFileId || "",
         nickname: profile.nickname || profile.wx_nickname || "",
+        real_name: utils_displayName.pickRealName(pInfo.real_name, profile.nickname, profile.wx_nickname),
         phone: utils_wxPhone.pickUserPhone(profile) || profile.phone || "",
         student_name: pInfo.student_name || "",
         student_gender: studentGenderStr,
@@ -242,7 +252,7 @@ const _sfc_main = {
           if (bound)
             this.formData.phone = bound;
         } catch (e) {
-          common_vendor.index.__f__("warn", "at pages/common/register.vue:416", "[register] 读取已绑定手机号失败:", e);
+          common_vendor.index.__f__("warn", "at pages/common/register.vue:447", "[register] 读取已绑定手机号失败:", e);
         }
       }
     },
@@ -287,7 +297,7 @@ const _sfc_main = {
           common_vendor.index.showToast({ title: "上传失败", icon: "none" });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/common/register.vue:458", "上传头像失败:", error);
+        common_vendor.index.__f__("error", "at pages/common/register.vue:489", "上传头像失败:", error);
         common_vendor.index.showToast({ title: "上传失败，请稍后重试", icon: "none" });
       } finally {
         this.avatarUploading = false;
@@ -304,7 +314,7 @@ const _sfc_main = {
         const file = (_a = res.fileList) == null ? void 0 : _a[0];
         return (file == null ? void 0 : file.tempFileURL) || fileId;
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/common/register.vue:472", "获取临时链接失败:", error);
+        common_vendor.index.__f__("error", "at pages/common/register.vue:503", "获取临时链接失败:", error);
         return fileId;
       }
     },
@@ -336,7 +346,7 @@ const _sfc_main = {
           common_vendor.index.showToast({ title: "已授权，请确认号码", icon: "none" });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/common/register.vue:500", "[register] 获取本机号码失败:", error);
+        common_vendor.index.__f__("error", "at pages/common/register.vue:531", "[register] 获取本机号码失败:", error);
         common_vendor.index.showToast({ title: error && error.message || "获取手机号失败", icon: "none" });
       } finally {
         common_vendor.index.hideLoading();
@@ -397,7 +407,7 @@ const _sfc_main = {
         });
       } catch (error) {
         if (error.message && !error.message.includes("取消")) {
-          common_vendor.index.__f__("error", "at pages/common/register.vue:565", "选择位置失败:", error);
+          common_vendor.index.__f__("error", "at pages/common/register.vue:596", "选择位置失败:", error);
           common_vendor.index.showToast({
             title: error.message || "选择失败",
             icon: "none"
@@ -431,6 +441,10 @@ const _sfc_main = {
         common_vendor.index.showToast({ title: "请填写或获取正确的手机号", icon: "none" });
         return false;
       }
+      if (!this.formData.real_name) {
+        common_vendor.index.showToast({ title: "请填写您的姓名", icon: "none" });
+        return false;
+      }
       if (!this.formData.student_name) {
         common_vendor.index.showToast({ title: "请填写学生姓名", icon: "none" });
         return false;
@@ -447,16 +461,16 @@ const _sfc_main = {
     },
     async submitForm() {
       if (!this.canEdit || this.isSubmitting) {
-        common_vendor.index.__f__("log", "at pages/common/register.vue:615", "[register] 保存被阻止:", { canEdit: this.canEdit, isSubmitting: this.isSubmitting });
+        common_vendor.index.__f__("log", "at pages/common/register.vue:650", "[register] 保存被阻止:", { canEdit: this.canEdit, isSubmitting: this.isSubmitting });
         return;
       }
       if (!this.validateForm()) {
-        common_vendor.index.__f__("log", "at pages/common/register.vue:619", "[register] 表单验证失败");
+        common_vendor.index.__f__("log", "at pages/common/register.vue:654", "[register] 表单验证失败");
         return;
       }
       try {
         this.isSubmitting = true;
-        common_vendor.index.__f__("log", "at pages/common/register.vue:624", "[register] 开始保存，payload:", {
+        common_vendor.index.__f__("log", "at pages/common/register.vue:659", "[register] 开始保存，payload:", {
           phone: this.formData.phone,
           student_name: this.formData.student_name,
           student_grade: this.formData.student_grade
@@ -468,6 +482,7 @@ const _sfc_main = {
           return;
         }
         const payload = {
+          real_name: this.formData.real_name,
           phone: this.formData.phone,
           avatar: this.formData.avatarFileId || this.formData.avatar,
           student_name: this.formData.student_name,
@@ -485,19 +500,20 @@ const _sfc_main = {
           school_name: this.formData.school_name,
           extra_notes: this.formData.extra_notes
         };
-        common_vendor.index.__f__("log", "at pages/common/register.vue:658", "[register] 调用云函数 updateParentProfile");
+        common_vendor.index.__f__("log", "at pages/common/register.vue:694", "[register] 调用云函数 updateParentProfile");
         const userProfile = common_vendor.tr.importObject("user-profile", { customUI: true });
         const res = await userProfile.updateParentProfile(payload);
-        common_vendor.index.__f__("log", "at pages/common/register.vue:661", "[register] 云函数返回:", res);
+        common_vendor.index.__f__("log", "at pages/common/register.vue:697", "[register] 云函数返回:", res);
         if (res.code === 0) {
           try {
             const inviteCenter = common_vendor.tr.importObject("invite-center", { customUI: true });
             await inviteCenter.getMyInviteCode();
           } catch (e) {
-            common_vendor.index.__f__("error", "at pages/common/register.vue:669", "[register] 生成邀请码失败（忽略，不影响资料保存）:", e);
+            common_vendor.index.__f__("error", "at pages/common/register.vue:705", "[register] 生成邀请码失败（忽略，不影响资料保存）:", e);
           }
           const stored = common_vendor.index.getStorageSync("userInfo") || {};
           const parentInfo = {
+            real_name: this.formData.real_name,
             student_name: this.formData.student_name,
             student_gender: this.formData.student_gender,
             student_grade: this.formData.student_grade,
@@ -516,14 +532,14 @@ const _sfc_main = {
           };
           const nextStored = {
             ...stored,
-            nickname: stored.nickname || this.formData.nickname,
+            nickname: this.formData.real_name || stored.nickname || this.formData.nickname,
             avatar: this.formData.avatarFileId || this.formData.avatar || stored.avatar,
             phone: this.formData.phone,
             parent_info: parentInfo,
             role: "parent"
           };
           common_vendor.index.setStorageSync("userInfo", nextStored);
-          common_vendor.index.__f__("log", "at pages/common/register.vue:700", "[register] 保存成功，已更新本地存储");
+          common_vendor.index.__f__("log", "at pages/common/register.vue:737", "[register] 保存成功，已更新本地存储");
           common_vendor.index.showToast({ title: "保存成功", icon: "success" });
           setTimeout(() => {
             const pages = getCurrentPages();
@@ -539,16 +555,16 @@ const _sfc_main = {
             }
           }, 1200);
         } else {
-          common_vendor.index.__f__("error", "at pages/common/register.vue:717", "[register] 保存失败:", res.message);
+          common_vendor.index.__f__("error", "at pages/common/register.vue:754", "[register] 保存失败:", res.message);
           common_vendor.index.showToast({ title: res.message || "保存失败", icon: "none", duration: 3e3 });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/common/register.vue:721", "[register] 保存家长资料异常:", error);
+        common_vendor.index.__f__("error", "at pages/common/register.vue:758", "[register] 保存家长资料异常:", error);
         const errorMsg = error.message || error.errMsg || "保存失败，请稍后再试";
         common_vendor.index.showToast({ title: errorMsg, icon: "none", duration: 3e3 });
       } finally {
         this.isSubmitting = false;
-        common_vendor.index.__f__("log", "at pages/common/register.vue:726", "[register] 保存流程结束，isSubmitting:", this.isSubmitting);
+        common_vendor.index.__f__("log", "at pages/common/register.vue:763", "[register] 保存流程结束，isSubmitting:", this.isSubmitting);
       }
     },
     goRolePage() {
@@ -568,43 +584,49 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
     g: common_vendor.o((...args) => $options.goRolePage && $options.goRolePage(...args))
   } : {}, {
     h: !$options.canEdit,
-    i: $options.hasBoundPhone ? "" : "授权后自动填写",
-    j: $data.formData.phone,
-    k: common_vendor.o(common_vendor.m(($event) => $data.formData.phone = $event.detail.value, {
+    i: $options.nameInputType,
+    j: $data.formData.real_name,
+    k: common_vendor.o(common_vendor.m(($event) => $data.formData.real_name = $event.detail.value, {
       trim: true
     })),
-    l: $options.canEdit && !$options.hasBoundPhone
+    l: !$options.canEdit,
+    m: $options.hasBoundPhone ? "" : "授权后自动填写",
+    n: $data.formData.phone,
+    o: common_vendor.o(common_vendor.m(($event) => $data.formData.phone = $event.detail.value, {
+      trim: true
+    })),
+    p: $options.canEdit && !$options.hasBoundPhone
   }, $options.canEdit && !$options.hasBoundPhone ? {
-    m: $data.phoneBinding,
-    n: common_vendor.o((...args) => $options.onGetPhoneNumber && $options.onGetPhoneNumber(...args))
+    q: $data.phoneBinding,
+    r: common_vendor.o((...args) => $options.onGetPhoneNumber && $options.onGetPhoneNumber(...args))
   } : {}, {
-    o: !$options.canEdit ? 1 : "",
-    p: !$options.canEdit,
-    q: $data.formData.student_name,
-    r: common_vendor.o(common_vendor.m(($event) => $data.formData.student_name = $event.detail.value, {
+    s: !$options.canEdit ? 1 : "",
+    t: !$options.canEdit,
+    v: $data.formData.student_name,
+    w: common_vendor.o(common_vendor.m(($event) => $data.formData.student_name = $event.detail.value, {
       trim: true
     })),
-    s: $data.formData.student_gender === "male" ? 1 : "",
-    t: common_vendor.o(($event) => $options.selectStudentGender("male")),
-    v: $data.formData.student_gender === "female" ? 1 : "",
-    w: common_vendor.o(($event) => $options.selectStudentGender("female")),
-    x: common_vendor.t($data.formData.student_grade || "请选择"),
-    y: !!$data.formData.student_grade ? 1 : "",
-    z: $data.gradeOptions,
-    A: $data.gradeIndex,
-    B: common_vendor.o((...args) => $options.onGradeChange && $options.onGradeChange(...args)),
-    C: !$options.canEdit,
-    D: !$options.canEdit,
-    E: $data.formData.student_age,
-    F: common_vendor.o(common_vendor.m(($event) => $data.formData.student_age = $event.detail.value, {
-      trim: true
-    })),
+    x: $data.formData.student_gender === "male" ? 1 : "",
+    y: common_vendor.o(($event) => $options.selectStudentGender("male")),
+    z: $data.formData.student_gender === "female" ? 1 : "",
+    A: common_vendor.o(($event) => $options.selectStudentGender("female")),
+    B: common_vendor.t($data.formData.student_grade || "请选择"),
+    C: !!$data.formData.student_grade ? 1 : "",
+    D: $data.gradeOptions,
+    E: $data.gradeIndex,
+    F: common_vendor.o((...args) => $options.onGradeChange && $options.onGradeChange(...args)),
     G: !$options.canEdit,
-    H: $data.formData.school_name,
-    I: common_vendor.o(common_vendor.m(($event) => $data.formData.school_name = $event.detail.value, {
+    H: !$options.canEdit,
+    I: $data.formData.student_age,
+    J: common_vendor.o(common_vendor.m(($event) => $data.formData.student_age = $event.detail.value, {
       trim: true
     })),
-    J: common_vendor.f($data.subjectOptions, (item, k0, i0) => {
+    K: !$options.canEdit,
+    L: $data.formData.school_name,
+    M: common_vendor.o(common_vendor.m(($event) => $data.formData.school_name = $event.detail.value, {
+      trim: true
+    })),
+    N: common_vendor.f($data.subjectOptions, (item, k0, i0) => {
       return {
         a: common_vendor.t(item),
         b: item,
@@ -612,8 +634,8 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
         d: common_vendor.o(($event) => $options.toggleSubject(item), item)
       };
     }),
-    K: !$options.canEdit ? 1 : "",
-    L: common_vendor.f($data.goalOptions, (item, k0, i0) => {
+    O: !$options.canEdit ? 1 : "",
+    P: common_vendor.f($data.goalOptions, (item, k0, i0) => {
       return {
         a: common_vendor.t(item),
         b: item,
@@ -621,26 +643,26 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
         d: common_vendor.o(($event) => $options.selectGoal(item), item)
       };
     }),
-    M: !$options.canEdit,
-    N: $data.formData.extra_notes,
-    O: common_vendor.o(common_vendor.m(($event) => $data.formData.extra_notes = $event.detail.value, {
+    Q: !$options.canEdit,
+    R: $data.formData.extra_notes,
+    S: common_vendor.o(common_vendor.m(($event) => $data.formData.extra_notes = $event.detail.value, {
       trim: true
     })),
-    P: common_vendor.t($data.formData.extra_notes.length),
-    Q: !$options.canEdit ? 1 : "",
-    R: common_vendor.o((...args) => $options.handleChooseLocation && $options.handleChooseLocation(...args)),
-    S: common_vendor.t($options.addressDisplay || "点击选择大致上课地点"),
-    T: $data.formData.address.latitude && $data.formData.address.longitude
+    T: common_vendor.t($data.formData.extra_notes.length),
+    U: !$options.canEdit ? 1 : "",
+    V: common_vendor.o((...args) => $options.handleChooseLocation && $options.handleChooseLocation(...args)),
+    W: common_vendor.t($options.addressDisplay || "点击选择大致上课地点"),
+    X: $data.formData.address.latitude && $data.formData.address.longitude
   }, $data.formData.address.latitude && $data.formData.address.longitude ? {
-    U: parseFloat($data.formData.address.latitude),
-    V: parseFloat($data.formData.address.longitude),
-    W: $options.mapMarkers,
-    X: common_vendor.o((...args) => $options.handleOpenLocation && $options.handleOpenLocation(...args))
+    Y: parseFloat($data.formData.address.latitude),
+    Z: parseFloat($data.formData.address.longitude),
+    aa: $options.mapMarkers,
+    ab: common_vendor.o((...args) => $options.handleOpenLocation && $options.handleOpenLocation(...args))
   } : {}, {
-    Y: !$options.canEdit ? 1 : "",
-    Z: common_vendor.t($data.isSubmitting ? "保存中..." : "保存信息"),
-    aa: !$options.canEdit || $data.isSubmitting,
-    ab: common_vendor.o((...args) => $options.submitForm && $options.submitForm(...args))
+    ac: !$options.canEdit ? 1 : "",
+    ad: common_vendor.t($data.isSubmitting ? "保存中..." : "保存信息"),
+    ae: !$options.canEdit || $data.isSubmitting,
+    af: common_vendor.o((...args) => $options.submitForm && $options.submitForm(...args))
   });
 }
 const MiniProgramPage = /* @__PURE__ */ common_vendor._export_sfc(_sfc_main, [["render", _sfc_render], ["__scopeId", "data-v-05030230"]]);

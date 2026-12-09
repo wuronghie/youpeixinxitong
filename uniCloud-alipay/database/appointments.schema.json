@@ -235,9 +235,15 @@
         "pending",
         "processing",
         "success",
+        "partial_auto",
         "rejected"
       ],
-      "description": "退款状态：pending-待审核，processing-处理中，success-退款成功，rejected-已驳回"
+      "description": "退款状态：pending-待审核，processing-处理中，success-退款成功，partial_auto-试课失败系统自动部分退款，rejected-已驳回"
+    },
+    "parent_refund_amount": {
+      "bsonType": "number",
+      "description": "试课失败时退回家长的金额（元）= 实付 - 教师所得",
+      "minimum": 0
     },
     "parent_paid": {
       "bsonType": "bool",
@@ -417,18 +423,29 @@
       }
     },
     "trial_result": {
-      "bsonType": "object",
-      "description": "试课结果",
-      "properties": {
-        "is_satisfied": {
-          "bsonType": "bool",
-          "description": "家长是否满意"
-        },
-        "continue_cooperation": {
-          "bsonType": "bool",
-          "description": "是否继续合作"
-        }
-      }
+      "bsonType": "string",
+      "enum": [
+        "success",
+        "fail"
+      ],
+      "description": "试课结果：success-家长确认满意（教师得 100%），fail-家长确认不满意（教师得 70%，家长差额退款，信息费退回教师）"
+    },
+    "trial_fail_reason": {
+      "bsonType": "string",
+      "description": "试课不满意原因（家长填写）"
+    },
+    "teacher_paid_wechat": {
+      "bsonType": "bool",
+      "description": "教师课酬是否已通过微信商家转账打出（不入钱包余额）",
+      "defaultValue": false
+    },
+    "teacher_pay_status": {
+      "bsonType": "string",
+      "description": "教师打款状态：ok-已到账，wait_confirm-待教师确认收款，failed-打款失败"
+    },
+    "teacher_pay_fail_reason": {
+      "bsonType": "string",
+      "description": "教师打款失败原因（后台「打款失败」列表展示）"
     },
     "reject_reason": {
       "bsonType": "string",
@@ -461,6 +478,22 @@
     "invite_time": {
       "bsonType": "timestamp",
       "description": "邀请时间"
+    },
+    "parent_account_deleted": {
+      "bsonType": "bool",
+      "description": "家长账号已注销。预约记录保留供教师查询历史试课与收入，仅做脱敏标记"
+    },
+    "parent_deleted_at": {
+      "bsonType": "timestamp",
+      "description": "家长账号注销时间"
+    },
+    "teacher_account_deleted": {
+      "bsonType": "bool",
+      "description": "教师账号已注销。预约记录保留供家长查询历史订单，仅做脱敏标记"
+    },
+    "teacher_deleted_at": {
+      "bsonType": "timestamp",
+      "description": "教师账号注销时间"
     },
     "create_time": {
       "bsonType": "timestamp",

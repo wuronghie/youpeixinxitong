@@ -1,6 +1,7 @@
 const uniID = require('uni-id-common')
 const { assertStaffAccess, PERMISSION } = require('admin-auth')
 const { notifyAppointmentPeers } = require('notify-push')
+const { restoreUserCoupon } = require('coupon-restore')
 
 /** 后台退款权限：超管或持有 AUDIT_REFUND（不再信任客户端 isAdmin 入参） */
 async function requireRefundStaff(ctx) {
@@ -380,16 +381,21 @@ module.exports = {
       }
 
       const isTrial = !!(appointment && appointment.course_type === 'trial')
-      const orderAmount = roundCurrency(order.amount || order.total_amount || 0)
-      let refundAmount = orderAmount
+      const actualPaid = roundCurrency(order.amount || 0)
+      let refundAmount = actualPaid || roundCurrency(order.total_amount || 0)
       let teacherIncome = 0
       if (isTrial) {
-        refundAmount = roundCurrency(orderAmount * 0.3)
-        teacherIncome = roundCurrency(orderAmount * 0.7)
+        // 与 appointment-complete.confirmTrialFail 同一口径：
+        // 教师拿试课原价的 70%，家长退「实付 - 教师所得」，用券抵扣部分由平台承担。
+        const originalAmount = roundCurrency(order.original_amount || order.total_amount || actualPaid)
+        teacherIncome = roundCurrency(originalAmount * 0.7)
+        refundAmount = roundCurrency(Math.max(0, (actualPaid || originalAmount) - teacherIncome))
         refund_type = 'refund_cancel'
       }
       if (refundAmount <= 0) {
-        return error('订单金额异常，无法申请退款')
+        return error(isTrial
+          ? '本单实付金额已不高于教师应得课酬，无需再退款，请直接确认试课结果'
+          : '订单金额异常，无法申请退款')
       }
 
       // 已有成功退款：仅允许补打教师课酬（不重复退家长）
@@ -398,6 +404,10 @@ module.exports = {
         .limit(1)
         .get()
       if (successRefund.data && successRefund.data.length > 0) {
+        // 券返还幂等：只在仍为 used 时恢复，防止上次返还失败后券没退回
+        if (isTrial && order.user_coupon_id) {
+          await restoreUserCoupon(db, order.user_coupon_id, '试课退款，优惠券返还')
+        }
         if (
           isTrial &&
           appointment &&
@@ -513,7 +523,7 @@ module.exports = {
         pending_review: true,
         auto: false
       }, isTrial
-        ? '退款申请已提交，预计退回 30%，请等待平台审核'
+        ? `退款申请已提交，预计退回 ¥${refundAmount.toFixed(2)}（教师保留试课原价 70% 课酬），请等待平台审核`
         : '退款申请已提交，请等待平台审核')
     } catch (e) {
       console.error('[payment-refund] ❌ 申请退款异常:', e)
@@ -583,8 +593,12 @@ module.exports = {
         }, '教师课酬已打款，无需重复操作')
       }
 
-      const orderAmount = roundCurrency(order.amount || order.total_amount || appointment.total_amount || 0)
-      const teacherIncome = roundCurrency(orderAmount * 0.7)
+      // 优先用结算时记录的课酬（按试课原价 70%），避免用券时按实付算错
+      const recordedIncome = roundCurrency(appointment.teacher_income || 0)
+      const baseAmount = roundCurrency(
+        order.original_amount || order.total_amount || appointment.total_amount || 0
+      )
+      const teacherIncome = recordedIncome > 0 ? recordedIncome : roundCurrency(baseAmount * 0.7)
       if (teacherIncome <= 0) {
         return error('课酬金额异常')
       }
@@ -1010,6 +1024,11 @@ module.exports = {
           update_time: now
         })
 
+        // 试课退款：家长用券抵扣的部分一并返还（与 confirmTrialFail 一致）
+        if (order.user_coupon_id && refund.course_type === 'trial') {
+          await restoreUserCoupon(db, order.user_coupon_id, '试课退款，优惠券返还')
+        }
+
         // 试课：审核通过后补结算教师 70%
         let teacherSettle = { settled: false }
         let teacherIncome = 0
@@ -1019,8 +1038,11 @@ module.exports = {
             const aptDoc = await db.collection('appointments').doc(refund.appointment_id).get()
             appointmentForSettle = aptDoc.data && aptDoc.data[0] ? aptDoc.data[0] : null
             if (appointmentForSettle && appointmentForSettle.course_type === 'trial') {
-              const orderAmount = roundCurrency(order.amount || order.total_amount || 0)
-              teacherIncome = roundCurrency(orderAmount * 0.7)
+              // 优先用申请时记录的教师课酬（按试课原价 70%），避免用券时按实付算错
+              const baseAmount = roundCurrency(
+                order.original_amount || order.total_amount || order.amount || 0
+              )
+              teacherIncome = roundCurrency(refund.teacher_income || baseAmount * 0.7)
               teacherSettle = await settleTeacherTrialShare(
                 appointmentForSettle,
                 teacherIncome,

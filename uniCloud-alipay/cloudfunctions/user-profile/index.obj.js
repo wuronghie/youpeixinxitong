@@ -146,6 +146,7 @@ module.exports = {
         .field({
           _id: true,
           nickname: true,
+          username: true,
           avatar: true,
           phone: true,
           mobile: true,
@@ -383,10 +384,16 @@ module.exports = {
         console.warn('[updateParentProfile] 无微信 openid，跳过文本内容安全')
       }
       
-      // 构建更新数据（不再用家长姓名覆盖微信昵称）
+      // 构建更新数据
       const updateData = {
         phone: phoneStr,
         update_date: Date.now()
+      }
+      // 微信授权已不返回真实昵称，昵称只能由用户主动填写：
+      // 有姓名就同时写入 nickname，保证「我的」页、聊天、后台都能显示正确名称
+      const realNameStr = String(real_name || '').trim().slice(0, 20)
+      if (realNameStr) {
+        updateData.nickname = realNameStr
       }
       if (genderCode) {
         updateData.gender = genderCode
@@ -410,7 +417,7 @@ module.exports = {
       // 注意：不再直接在 parent_info 中使用嵌套的 address 子对象，以避免
       // 旧数据中 address 为 null 时出现 “Cannot create field 'latitude' in element {address: null}” 的问题。
       const parentInfo = {
-        real_name: existingParentInfo.real_name || '',
+        real_name: realNameStr || existingParentInfo.real_name || '',
         student_name: student_name || '',
         student_gender: studentGenderStr,
         student_grade: student_grade || '',

@@ -70,6 +70,35 @@ async function getUserRole(db, uid) {
   return normalizeRole(userDoc.data && userDoc.data[0] && userDoc.data[0].role)
 }
 
+/**
+ * 幂等补发「登录送券」等可自动发放的活动券。
+ * 背景：活动券此前只在 user-login 登录时发放，运营新建/启用活动后，已登录用户必须退出重登
+ *      （或大退小程序、删小程序重扫码）才能拿到券。这里让「打开券包」也能补发，无需重新登录。
+ * 幂等由 per_user_limit + coupon-openid-claims 保证，重复调用不会多发。
+ * @returns {Promise<number>} 本次补发数量（失败按 0 处理，不影响券包查询）
+ */
+async function tryClaimAutoActivities(db, { uid, role } = {}) {
+  if (!uid || !couponIssue.isBizRole(role)) return 0
+  try {
+    const res = await couponIssue.tryIssueActivities(db, {
+      uid,
+      role,
+      types: couponIssue.AUTO_ISSUE_TYPES,
+      sendMessage: true
+    })
+    const issued = (res && res.issued) || 0
+    if (issued > 0) {
+      console.log('[coupon-center] 自动补发活动券:', { uid, role, issued })
+    } else if (res && res.details && res.details.length) {
+      console.log('[coupon-center] 自动补发未发放:', { uid, role, details: res.details })
+    }
+    return issued
+  } catch (e) {
+    console.warn('[coupon-center] 自动补发活动券失败（忽略）:', e && (e.message || e))
+    return 0
+  }
+}
+
 function toTs(value) {
   if (value == null || value === '') return 0
   const ts = new Date(value).getTime()
@@ -129,6 +158,46 @@ module.exports = {
   },
 
   /**
+   * 优惠券角标：返回「自上次查看后新到账」的未使用券数量
+   * 供底边栏/我的页小红点使用，比 getAvailableCoupons 轻量
+   * @param {Object} params
+   * @param {Number} params.seen_at 上次查看券包的时间戳
+   */
+  async getBadge(params = {}) {
+    try {
+      const db = uniCloud.database()
+      const uid = await resolveUid(this, 'coupon-center.getBadge')
+      if (!uid) {
+        return error('登录已过期或token无效')
+      }
+
+      const seenAt = Math.max(0, Number(params.seen_at) || 0)
+      const baseWhere = { user_id: uid, status: 'unused' }
+
+      // 未使用券通常只有几张，直接取发放时间在内存里比较，避免 timestamp 类型与数字比较的坑
+      const listRes = await db.collection('user-coupons')
+        .where(baseWhere)
+        .field({ issue_time: true })
+        .limit(200)
+        .get()
+
+      const list = listRes.data || []
+      // 未记录查看时间时，全部未使用券都算「新到账」，提示用户去查看
+      const pending = seenAt > 0
+        ? list.filter((item) => Number(item.issue_time || 0) > seenAt).length
+        : list.length
+
+      return success({
+        pending,
+        available: list.length
+      }, 'ok')
+    } catch (e) {
+      console.error('[coupon-center] 获取优惠券角标失败:', e)
+      return error(e.message || '获取优惠券角标失败')
+    }
+  },
+
+  /**
    * 获取当前登录家长的可用优惠券
    * 场景：家长在下单/支付前，展示可选择的优惠券列表
    */
@@ -149,6 +218,11 @@ module.exports = {
         : actualRole
 
       console.log('[coupon-center.getAvailableCoupons] uid:', uid, 'userRole:', userRole, 'actualRole:', actualRole)
+
+      // 先幂等补发「登录送券」等活动券：运营新建活动后，用户打开券包即可到账，无需退出重登
+      const issued = params.claim_pending === false
+        ? 0
+        : await tryClaimAutoActivities(db, { uid, role: userRole })
 
       const now = Date.now()
 
@@ -172,7 +246,8 @@ module.exports = {
 
       if (userCoupons.length === 0) {
         return success({
-          list: []
+          list: [],
+          issued
         }, '暂无可用优惠券')
       }
 
@@ -180,7 +255,8 @@ module.exports = {
       console.log('[coupon-center.getAvailableCoupons] couponIds:', couponIds)
       if (couponIds.length === 0) {
         return success({
-          list: []
+          list: [],
+          issued
         }, '暂无可用优惠券')
       }
 
@@ -238,11 +314,37 @@ module.exports = {
       console.log('[coupon-center.getAvailableCoupons] 最终可用优惠券数量:', list.length)
 
       return success({
-        list
+        list,
+        issued
       }, '查询成功')
     } catch (e) {
       console.error('[coupon-center] 获取可用优惠券失败:', e)
       return error(e.message || '获取优惠券失败')
+    }
+  },
+
+  /**
+   * 幂等补发当前用户可自动发放的活动券（登录送券等）
+   * 供 App 回到前台、券包页打开时调用；重复调用不会多发。
+   * @param {Object} params
+   * @param {String} [params.role] teacher|parent
+   */
+  async claimMyCoupons(params = {}) {
+    try {
+      const db = uniCloud.database()
+      const uid = await resolveUid(this, 'coupon-center.claimMyCoupons')
+      if (!uid) {
+        return error('登录已过期或token无效')
+      }
+      const actualRole = await getUserRole(db, uid)
+      const userRole = (params.role === 'teacher' || params.role === 'parent')
+        ? params.role
+        : actualRole
+      const issued = await tryClaimAutoActivities(db, { uid, role: userRole })
+      return success({ issued }, issued > 0 ? `已到账 ${issued} 张优惠券` : '暂无待领取优惠券')
+    } catch (e) {
+      console.error('[coupon-center] 补发活动券失败:', e)
+      return error(e.message || '补发优惠券失败')
     }
   },
 

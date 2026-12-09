@@ -287,6 +287,22 @@ function clip(val, max) {
   return s.slice(0, max)
 }
 
+/**
+ * thing 类字段（上限 20 字）截断：不能把数字切成半截。
+ * 反例：「待支付试课费 ¥240.00」截到 20 字会变成「…¥24」，家长/老师看到的是错误金额。
+ * 命中数字中间时，直接回退到数字之前，宁可少显示也不显示错金额。
+ */
+function clipThing(val, max) {
+  const s = val == null ? '' : String(val)
+  if (!max || s.length <= max) return s
+  let cut = s.slice(0, max)
+  if (/[\d.]/.test(s.charAt(max)) && /[\d.]$/.test(cut)) {
+    cut = cut.replace(/[\d.]+$/, '')
+  }
+  // 清理截断后残留的货币符号/分隔符，避免出现「¥」这种半截金额
+  return cut.replace(/[¥￥$\s,，、:：·-]+$/, '').trim()
+}
+
 const PLACEHOLDER_NAMES = new Set([
   '老师',
   '家长',
@@ -358,7 +374,7 @@ function buildTemplateData(map, values) {
     if (v == null) v = ''
     v = String(v)
     // 类目模板常见长度/类型限制
-    if (/^thing/i.test(wxKey)) v = clip(v, 20)
+    if (/^thing/i.test(wxKey)) v = clipThing(v, 20)
     if (/^character_string/i.test(wxKey)) {
       v = v.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32)
       if (!v) v = String(Date.now())
@@ -622,6 +638,8 @@ async function sendAppointmentDone(params = {}) {
     values: {
       order_no: params.order_no || params.appointment_id || '',
       time: params.time || formatNow(),
+      // appointment_done 复用「预约订单提醒」模板：时间字段映射到 date
+      date: params.date || params.time || formatNow(),
       status: params.status || '已完成',
       tip: params.tip || '请及时评价课程',
       _rawData: params.data
@@ -766,5 +784,6 @@ module.exports = {
   sendCouponGrant,
   sendCouponClaim,
   formatNow,
-  resolveNotifyPersonName
+  resolveNotifyPersonName,
+  clipThing
 }

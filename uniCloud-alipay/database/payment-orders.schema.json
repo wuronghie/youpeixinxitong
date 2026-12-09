@@ -72,6 +72,20 @@
       "bsonType": "timestamp",
       "description": "信息费退回时间"
     },
+    "auto_partial_refunded": {
+      "bsonType": "bool",
+      "description": "试课失败是否已自动部分退款（幂等标记，防止重复退款）",
+      "defaultValue": false
+    },
+    "auto_partial_refund_amount": {
+      "bsonType": "number",
+      "description": "试课失败自动部分退款的金额（元）",
+      "minimum": 0
+    },
+    "auto_partial_refund_time": {
+      "bsonType": "timestamp",
+      "description": "试课失败自动部分退款时间"
+    },
     "amount": {
       "bsonType": "number",
       "description": "实际支付金额（元，已扣除优惠）",

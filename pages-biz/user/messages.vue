@@ -68,6 +68,7 @@ import { useMockData } from '@/utils/mockData.js'
 import pullRefreshMixin from '@/utils/pullRefreshMixin.js'
 import { createAppPushMixin } from '@/utils/appPushMixin.js'
 import { APP_PUSH_TYPES } from '@/utils/chatPush.js'
+import { markBadgesSeen, refreshBadges } from '@/utils/badges.js'
 
 const defaultTabs = [
 	{ label: '全部', value: 'all', unread: 0 },
@@ -111,7 +112,10 @@ export default {
 		this.useMock = useMockData() === true
 	},
 	onShow() {
+		// 进入消息中心即视为已查看系统通知：「我的」红点立即消失
+		markBadgesSeen('system')
 		this.initPage()
+		refreshBadges({ role: 'parent', force: true }).catch(() => {})
 	},
 	methods: {
 		async refreshData() {
@@ -328,6 +332,7 @@ export default {
 				if (res.code === 0) {
 					msg.is_read = true
 					this.refreshTabStats()
+					refreshBadges({ only: 'system', force: true }).catch(() => {})
 				} else {
 					throw new Error(res.message || '标记失败')
 				}
@@ -350,6 +355,9 @@ export default {
 				if (res.code === 0) {
 					this.messageList.forEach(msg => { msg.is_read = true })
 					await this.loadMessages()
+					// 已全部已读：清掉「我的」上的系统通知红点
+					markBadgesSeen('system')
+					refreshBadges({ role: 'parent', force: true }).catch(() => {})
 				} else {
 					throw new Error(res.message || '操作失败')
 				}

@@ -1,4 +1,5 @@
 import { clearBoundPushClientId } from '@/utils/chatPush.js'
+import { resetBadges } from '@/utils/badges.js'
 import { promptFollowOfficialAccount } from '@/utils/oaFollow.js'
 
 const DEFAULT_ROLE = 'parent'
@@ -8,7 +9,8 @@ function normalizeUserInfoFromDb(data = {}) {
   const activeRole = data.role || DEFAULT_ROLE
   return {
     uid: data._id || data.uid,
-    nickname: data.nickname || data.wx_nickname || '微信用户',
+    // 微信授权已不返回真实昵称，不要再写入「微信用户」占位值；展示层会做兜底
+    nickname: data.nickname || data.wx_nickname || (data.parent_info && data.parent_info.real_name) || '',
     avatar: data.avatar || data.wx_avatarUrl || '',
     role: activeRole,
     status: data.status || 'active',
@@ -53,6 +55,11 @@ export function clearStoredAuth() {
   uni.removeStorageSync('last_role')
   uni.removeStorageSync('just_issued_coupons')
   uni.removeStorageSync('cached_available_coupons')
+  // 角标缓存一并清掉，避免换账号后仍显示上一个账号的红点
+  uni.removeStorageSync('app_badges')
+  uni.removeStorageSync('coupon_badge_seen_at')
+  uni.removeStorageSync('chat_unread_count')
+  resetBadges()
   clearBoundPushClientId()
 }
 

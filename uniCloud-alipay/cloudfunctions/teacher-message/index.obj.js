@@ -60,6 +60,23 @@ module.exports = {
    * @param {Number} params.page 页码
    * @param {Number} params.pageSize 每页数量
    */
+  /**
+   * 系统消息未读数（教师端角标用）
+   */
+  async getUnreadCount() {
+    const db = uniCloud.database()
+    try {
+      const user_id = await resolveUserId(this)
+      const res = await db.collection(COLLECTION)
+        .where({ user_id, is_read: false })
+        .count()
+      return success({ unread: res.total || 0 }, 'ok')
+    } catch (e) {
+      console.error('[teacher-message] 获取未读数失败', e)
+      return error(e.message || '获取未读数失败')
+    }
+  },
+
   async getList(params = {}) {
     const db = uniCloud.database()
     const _ = db.command

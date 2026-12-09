@@ -4,6 +4,7 @@ const utils_mockData = require("../../utils/mockData.js");
 const utils_pullRefreshMixin = require("../../utils/pullRefreshMixin.js");
 const utils_appPushMixin = require("../../utils/appPushMixin.js");
 const utils_chatPush = require("../../utils/chatPush.js");
+const utils_badges = require("../../utils/badges.js");
 const _sfc_main = {
   name: "TeacherMessages",
   mixins: [utils_pullRefreshMixin.pullRefreshMixin, utils_appPushMixin.createAppPushMixin([utils_chatPush.APP_PUSH_TYPES.SYSTEM_MESSAGE, utils_chatPush.APP_PUSH_TYPES.APPOINTMENT_UPDATE])],
@@ -36,13 +37,16 @@ const _sfc_main = {
     this.resetAndLoad();
   },
   onShow() {
+    utils_badges.markBadgesSeen("system");
     if (!this.useMock) {
       this.resetAndLoad();
     }
+    utils_badges.refreshBadges({ role: "teacher", force: true }).catch(() => {
+    });
   },
   methods: {
     async refreshData() {
-      common_vendor.index.__f__("log", "at pages-teacher/user/messages.vue:104", "[teacher-messages] 下拉刷新：重新加载消息");
+      common_vendor.index.__f__("log", "at pages-teacher/user/messages.vue:108", "[teacher-messages] 下拉刷新：重新加载消息");
       await this.resetAndLoad();
     },
     onAppPushPayload() {
@@ -133,7 +137,7 @@ const _sfc_main = {
           common_vendor.index.showToast({ title: res.message || "获取消息失败", icon: "none" });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-teacher/user/messages.vue:199", "获取消息失败:", error);
+        common_vendor.index.__f__("error", "at pages-teacher/user/messages.vue:203", "获取消息失败:", error);
         common_vendor.index.showToast({ title: "获取消息失败，请稍后再试", icon: "none" });
       } finally {
         this.loading = false;
@@ -152,12 +156,15 @@ const _sfc_main = {
           this.list = this.list.map((item) => ({ ...item, is_read: true }));
           this.tabs = this.tabs.map((tab) => ({ ...tab, unread: tab.value === "all" ? 0 : 0 }));
           this.stats.unread = 0;
+          utils_badges.markBadgesSeen("system");
+          utils_badges.refreshBadges({ role: "teacher", force: true }).catch(() => {
+          });
           common_vendor.index.showToast({ title: "已全部标记为已读", icon: "none" });
         } else {
           common_vendor.index.showToast({ title: res.message || "操作失败", icon: "none" });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-teacher/user/messages.vue:222", "批量标记失败:", error);
+        common_vendor.index.__f__("error", "at pages-teacher/user/messages.vue:229", "批量标记失败:", error);
         common_vendor.index.showToast({ title: "操作失败，请稍后再试", icon: "none" });
       }
     },
@@ -213,13 +220,15 @@ const _sfc_main = {
           if (res.code === 0) {
             msg.is_read = true;
             this.stats.unread = Math.max(this.stats.unread - 1, 0);
+            utils_badges.refreshBadges({ only: "system", force: true }).catch(() => {
+            });
             this.tabs = this.tabs.map((tab) => ({
               ...tab,
               unread: tab.value === "all" ? Math.max(tab.unread - 1, 0) : tab.value === msg.type ? Math.max(tab.unread - 1, 0) : tab.unread
             }));
           }
         } catch (error) {
-          common_vendor.index.__f__("error", "at pages-teacher/user/messages.vue:281", "标记消息已读失败:", error);
+          common_vendor.index.__f__("error", "at pages-teacher/user/messages.vue:289", "标记消息已读失败:", error);
         }
       } else {
         msg.is_read = true;

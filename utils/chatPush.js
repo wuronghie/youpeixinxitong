@@ -4,10 +4,9 @@
  */
 
 import { checkPendingTrialConfirmReminder } from '@/utils/trialConfirmReminder.js'
+import { setBadge, hintBadge, refreshBadges } from '@/utils/badges.js'
 
 export const CHAT_PUSH_EVENT = 'chat:push'
-export const CHAT_BADGE_EVENT = 'chat:badge'
-export const CHAT_UNREAD_STORAGE_KEY = 'chat_unread_count'
 export const APP_PUSH_TYPES = {
 	CHAT_NEW: 'chat_new',
 	SYSTEM_MESSAGE: 'system_message',
@@ -18,7 +17,6 @@ let bindInFlight = null
 let lastBoundCid = ''
 let listenerReady = false
 const listeners = new Set()
-const badgeListeners = new Set()
 const appPushListeners = new Set()
 
 function log(...args) {
@@ -64,17 +62,9 @@ export function offAppPush(handler) {
 }
 
 /**
- * 导航栏角标订阅（可直接收未读数）
+ * 导航栏角标统一由 utils/badges.js 管理，这里不再保留独立的角标订阅，
+ * 避免两套状态导致底边栏和「我的」页数字不一致。
  */
-export function onChatBadge(handler) {
-	if (typeof handler !== 'function') return
-	badgeListeners.add(handler)
-}
-
-export function offChatBadge(handler) {
-	if (!handler) return
-	badgeListeners.delete(handler)
-}
 
 function emitAppPush(payload) {
 	if (!payload || !payload.type) return
@@ -105,50 +95,15 @@ function emitChatPush(payload) {
 	}
 }
 
-function emitChatBadge(count) {
-	const n = Math.max(0, Number(count) || 0)
-	try {
-		uni.setStorageSync(CHAT_UNREAD_STORAGE_KEY, n)
-	} catch (e) {
-		// ignore
-	}
-	log('分发 chat:badge →', n, '角标监听数=', badgeListeners.size)
-	badgeListeners.forEach((fn) => {
-		try {
-			fn(n)
-		} catch (e) {
-			warn('角标监听执行失败:', e)
-		}
-	})
-	try {
-		uni.$emit(CHAT_BADGE_EVENT, n)
-	} catch (e) {
-		// ignore
-	}
-}
-
-export function getCachedUnreadCount() {
-	try {
-		return Math.max(0, Number(uni.getStorageSync(CHAT_UNREAD_STORAGE_KEY) || 0))
-	} catch (e) {
-		return 0
-	}
-}
-
 /**
  * 收到推送后刷新未读角标（不依赖 TabBar 是否挂载）
  */
 async function refreshBadgeAfterPush(reason) {
 	log('开始刷新角标，原因=', reason)
 	try {
-		const chatSend = uniCloud.importObject('chat-send', { customUI: true })
-		const res = await chatSend.pollUpdates({ mode: 'badge' })
-		log('角标 pollUpdates 结果=', res)
-		if (res && res.code === 0) {
-			const count = Math.max(0, Number(res.data?.unreadMessages || 0))
-			emitChatBadge(count)
-			return count
-		}
+		// 统一走角标中心：聊天未读、系统通知、优惠券一次拉齐
+		const snapshot = await refreshBadges({ force: true })
+		return Number(snapshot && snapshot.chat) || 0
 	} catch (e) {
 		warn('刷新角标失败:', e)
 	}
@@ -166,7 +121,7 @@ export function refreshChatBadge(reason = 'markRead') {
  * 本地立即改角标（乐观更新，随后仍建议 refreshChatBadge 对齐服务端）
  */
 export function setChatBadgeCount(count) {
-	emitChatBadge(count)
+	setBadge('chat', count)
 }
 
 /**
@@ -313,7 +268,14 @@ export function setupChatPushListener() {
 		emitAppPush(payload)
 		if (payload.type === APP_PUSH_TYPES.CHAT_NEW) {
 			emitChatPush(payload)
+			// 先本地 +1 让红点立刻出现，再与服务端对齐（对齐失败也保留提示）
+			hintBadge('chat')
 			refreshBadgeAfterPush('onPushMessage')
+		}
+		if (payload.type === APP_PUSH_TYPES.SYSTEM_MESSAGE) {
+			// 系统消息 / 优惠券到账都会走这条推送：先让红点立刻出现，再对齐服务端
+			hintBadge('system')
+			refreshBadges({ force: true }).catch(() => {})
 		}
 		if (payload.type === APP_PUSH_TYPES.APPOINTMENT_UPDATE) {
 			const needRemind = payload.action === 'clock_out' || payload.status === 'in_progress'

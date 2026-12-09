@@ -1,6 +1,6 @@
 "use strict";
 const common_vendor = require("../../common/vendor.js");
-const TRIAL_PARENT_REFUND_RATE = 0.3;
+const TRIAL_TEACHER_SHARE_RATE = 0.7;
 const _sfc_main = {
   name: "OrderRefund",
   data() {
@@ -8,6 +8,8 @@ const _sfc_main = {
       orderId: "",
       order: {
         amount: 0,
+        original_amount: 0,
+        discount_amount: 0,
         appointment_info: null
       },
       form: {
@@ -30,7 +32,10 @@ const _sfc_main = {
       if (!this.order.amount)
         return 0;
       if (this.isTrialOrder) {
-        return Math.round(this.order.amount * TRIAL_PARENT_REFUND_RATE * 100) / 100;
+        const actualPaid = Number(this.order.amount || 0);
+        const originalAmount = Number(this.order.original_amount || actualPaid);
+        const teacherShare = Math.round(originalAmount * TRIAL_TEACHER_SHARE_RATE * 100) / 100;
+        return Math.max(0, Math.round((actualPaid - teacherShare) * 100) / 100);
       }
       return this.order.amount;
     },
@@ -92,6 +97,8 @@ const _sfc_main = {
           _id: orderData._id,
           order_no: orderData.order_no,
           amount: Number(orderData.amount || orderData.total_amount || 0),
+          original_amount: Number(orderData.original_amount || orderData.total_amount || orderData.amount || 0),
+          discount_amount: Number(orderData.discount_amount || 0),
           appointment_info: orderData.appointment_info ? {
             course_type: orderData.appointment_info.course_type,
             status: orderData.appointment_info.status,
@@ -107,7 +114,7 @@ const _sfc_main = {
           return;
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/order/refund.vue:172", "[退款申请] 加载订单失败:", error);
+        common_vendor.index.__f__("error", "at pages/order/refund.vue:180", "[退款申请] 加载订单失败:", error);
         common_vendor.index.showToast({ title: error.message || "加载订单失败", icon: "none" });
       } finally {
         this.isLoading = false;
@@ -153,10 +160,15 @@ const _sfc_main = {
         common_vendor.index.showToast({ title: msg, icon: "none" });
         return;
       }
+      if (this.isTrialOrder && this.refundAmount <= 0) {
+        common_vendor.index.showToast({ title: "实付金额已不高于教师课酬，无需退款，请直接确认试课结果", icon: "none" });
+        return;
+      }
       const confirmContent = this.isTrialOrder ? `确认提交退款申请？
 
-· 预计退回试课费 30%（¥${this.refundAmount.toFixed(2)}）
-· 其余 70% 审核通过后结算给教师
+· 预计退回差额 ¥${this.refundAmount.toFixed(2)}（实付 - 教师 70% 课酬）
+· 教师保留试课原价 70% 课酬
+· 用券抵扣的部分审核通过后返还优惠券
 · 需平台审核通过后才会退款` : `确认提交退款申请？预计退款 ¥${this.refundAmount.toFixed(2)}，需平台审核通过后原路退回。`;
       const confirmed = await new Promise((resolve) => {
         common_vendor.index.showModal({
@@ -189,7 +201,7 @@ const _sfc_main = {
           throw new Error(res.message || "提交失败");
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages/order/refund.vue:255", "[退款申请] 提交退款异常:", error);
+        common_vendor.index.__f__("error", "at pages/order/refund.vue:267", "[退款申请] 提交退款异常:", error);
         common_vendor.index.showModal({
           title: "提交失败",
           content: (error.message || error.errMsg || "提交退款失败") + "\n\n请稍后重试。如问题持续，请联系客服。",
@@ -203,7 +215,7 @@ const _sfc_main = {
 };
 function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
   return common_vendor.e({
-    a: common_vendor.t($options.isTrialOrder ? "仅可在确认上课结果前申请。试课退款预计退 30%，70% 给教师。" : "仅可在确认上课结果前申请，提交后由平台审核。"),
+    a: common_vendor.t($options.isTrialOrder ? "仅可在确认上课结果前申请。试课退款退回「实付 - 教师 70% 课酬」的差额。" : "仅可在确认上课结果前申请，提交后由平台审核。"),
     b: common_vendor.t($data.order.order_no || "-"),
     c: $data.order.appointment_info
   }, $data.order.appointment_info ? {
@@ -226,7 +238,7 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
       trim: true
     })),
     k: common_vendor.t($data.form.description.length),
-    l: common_vendor.t($data.isSubmitting ? "提交中..." : $options.isTrialOrder ? "提交退款申请（退30%）" : "提交退款申请"),
+    l: common_vendor.t($data.isSubmitting ? "提交中..." : "提交退款申请"),
     m: $data.isSubmitting,
     n: common_vendor.o((...args) => $options.submitRefund && $options.submitRefund(...args))
   });

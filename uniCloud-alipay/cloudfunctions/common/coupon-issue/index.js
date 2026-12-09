@@ -12,6 +12,9 @@ const TYPE_LABEL = {
   flash_sale: '限时抢券'
 }
 
+// 可在任意时机幂等补发的活动类型（invite_reward 依赖邀请关系、flash_sale 为运营标记，均不在此列）
+const AUTO_ISSUE_TYPES = ['login_reward']
+
 const PAGE_SIZE_MAX = 80
 const USER_IDS_MAX = 200
 const { notifySystemMessage } = require('notify-push')
@@ -601,6 +604,7 @@ async function issueToUserList(db, {
 
 module.exports = {
   TYPE_LABEL,
+  AUTO_ISSUE_TYPES,
   PAGE_SIZE_MAX,
   USER_IDS_MAX,
   toTs,

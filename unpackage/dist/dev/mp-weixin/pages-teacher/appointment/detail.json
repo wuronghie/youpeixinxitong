@@ -4,6 +4,7 @@
     "attendance-clock-card": "../components/AttendanceClockCard",
     "appointment-basic-card": "../components/AppointmentBasicCard",
     "appointment-fee-card": "../components/AppointmentFeeCard",
+    "trial-settlement-card": "../../components/TrialSettlementCard",
     "uni-pay": "../../uni_modules/uni-pay/components/uni-pay/uni-pay"
   }
 }

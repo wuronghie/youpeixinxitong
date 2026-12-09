@@ -4,6 +4,7 @@ const utils_mockData = require("../../utils/mockData.js");
 const utils_pullRefreshMixin = require("../../utils/pullRefreshMixin.js");
 const utils_appPushMixin = require("../../utils/appPushMixin.js");
 const utils_chatPush = require("../../utils/chatPush.js");
+const utils_badges = require("../../utils/badges.js");
 const defaultTabs = [
   { label: "全部", value: "all", unread: 0 },
   { label: "系统", value: "system", unread: 0 },
@@ -45,11 +46,14 @@ const _sfc_main = {
     this.useMock = utils_mockData.useMockData() === true;
   },
   onShow() {
+    utils_badges.markBadgesSeen("system");
     this.initPage();
+    utils_badges.refreshBadges({ role: "parent", force: true }).catch(() => {
+    });
   },
   methods: {
     async refreshData() {
-      common_vendor.index.__f__("log", "at pages-biz/user/messages.vue:118", "[user-messages] 下拉刷新：重新加载消息");
+      common_vendor.index.__f__("log", "at pages-biz/user/messages.vue:122", "[user-messages] 下拉刷新：重新加载消息");
       await this.initPage(true);
     },
     onAppPushPayload() {
@@ -82,7 +86,7 @@ const _sfc_main = {
       try {
         await this.initPage(true);
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/user/messages.vue:150", "刷新失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/user/messages.vue:154", "刷新失败:", error);
         common_vendor.index.showToast({ title: "刷新失败，请稍后再试", icon: "none" });
       } finally {
         this.refresherTriggered = false;
@@ -168,7 +172,7 @@ const _sfc_main = {
           throw new Error(res.message || "加载消息失败");
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/user/messages.vue:233", "加载消息失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/user/messages.vue:237", "加载消息失败:", error);
         this.showError(error.message || "消息加载失败，请稍后重试");
       } finally {
         this.loading = false;
@@ -277,11 +281,13 @@ const _sfc_main = {
         if (res.code === 0) {
           msg.is_read = true;
           this.refreshTabStats();
+          utils_badges.refreshBadges({ only: "system", force: true }).catch(() => {
+          });
         } else {
           throw new Error(res.message || "标记失败");
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/user/messages.vue:335", "标记消息失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/user/messages.vue:340", "标记消息失败:", error);
         this.showError(error.message || "操作失败");
       }
     },
@@ -302,11 +308,14 @@ const _sfc_main = {
             msg.is_read = true;
           });
           await this.loadMessages();
+          utils_badges.markBadgesSeen("system");
+          utils_badges.refreshBadges({ role: "parent", force: true }).catch(() => {
+          });
         } else {
           throw new Error(res.message || "操作失败");
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-biz/user/messages.vue:357", "批量标记失败:", error);
+        common_vendor.index.__f__("error", "at pages-biz/user/messages.vue:365", "批量标记失败:", error);
         this.showError(error.message || "操作失败");
       } finally {
         this.markingAll = false;

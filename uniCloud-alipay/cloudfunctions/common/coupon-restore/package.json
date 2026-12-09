@@ -1,0 +1,6 @@
+{
+  "name": "coupon-restore",
+  "version": "1.0.0",
+  "description": "试课失败/退款时把已使用的优惠券返还用户",
+  "main": "index.js"
+}

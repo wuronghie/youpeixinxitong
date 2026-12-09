@@ -62,6 +62,7 @@ import { useMockData } from '@/utils/mockData.js'
 import pullRefreshMixin from '@/utils/pullRefreshMixin.js'
 import { createAppPushMixin } from '@/utils/appPushMixin.js'
 import { APP_PUSH_TYPES } from '@/utils/chatPush.js'
+import { markBadgesSeen, refreshBadges } from '@/utils/badges.js'
 
 export default {
 	name: 'TeacherMessages',
@@ -95,9 +96,12 @@ export default {
 		this.resetAndLoad()
 	},
 	onShow() {
+		// 进入消息中心即视为已查看系统通知：「我的」红点立即消失
+		markBadgesSeen('system')
 		if (!this.useMock) {
 			this.resetAndLoad()
 		}
+		refreshBadges({ role: 'teacher', force: true }).catch(() => {})
 	},
 	methods: {
 		async refreshData() {
@@ -214,6 +218,9 @@ export default {
 					this.list = this.list.map(item => ({ ...item, is_read: true }))
 					this.tabs = this.tabs.map(tab => ({ ...tab, unread: tab.value === 'all' ? 0 : 0 }))
 					this.stats.unread = 0
+					// 已全部已读：清掉「我的」上的系统通知红点
+					markBadgesSeen('system')
+					refreshBadges({ role: 'teacher', force: true }).catch(() => {})
 					uni.showToast({ title: '已全部标记为已读', icon: 'none' })
 				} else {
 					uni.showToast({ title: res.message || '操作失败', icon: 'none' })
@@ -268,6 +275,7 @@ export default {
 					if (res.code === 0) {
 						msg.is_read = true
 						this.stats.unread = Math.max(this.stats.unread - 1, 0)
+						refreshBadges({ only: 'system', force: true }).catch(() => {})
 						this.tabs = this.tabs.map(tab => ({
 							...tab,
 							unread: tab.value === 'all'

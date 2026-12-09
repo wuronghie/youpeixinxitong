@@ -16,7 +16,7 @@
 			>
 				<view class="pending-main">
 					<text class="pending-amount">¥{{ formatCurrency(item.amount) }}</text>
-					<text class="pending-time">{{ formatTime(item.create_time) }}</text>
+					<text class="pending-time">{{ pendingDesc(item) }}</text>
 				</view>
 				<button
 					class="confirm-btn"
@@ -142,7 +142,11 @@ export default {
 			try {
 				await this.requestMerchantTransfer(item)
 				const walletObj = uniCloud.importObject('teacher-wallet', { customUI: true })
-				const syncRes = await walletObj.syncWithdrawStatus({ withdraw_id: item._id })
+				// 一笔打款可能拆成多笔转账，逐笔确认后只同步这一笔
+				const syncRes = await walletObj.syncWithdrawStatus({
+					withdraw_id: item.withdraw_id || item._id,
+					out_bill_no: item.out_bill_no || ''
+				})
 				if (syncRes.code === 0 && syncRes.data && syncRes.data.status === 'completed') {
 					uni.showToast({ title: '已到账', icon: 'success' })
 				} else {
@@ -230,6 +234,17 @@ export default {
 		formatCurrency(value) {
 			const num = Number(value || 0)
 			return num.toFixed(2)
+		},
+		pendingDesc(item) {
+			const time = this.formatTime(item.create_time)
+			const total = Number(item.withdraw_amount || 0)
+			// 大额课酬会被拆成多笔转账，这里标注「共 ¥x」
+			if (total > 0 && total > Number(item.amount || 0)) {
+				const paid = Number(item.paid_amount || 0)
+				const paidTip = paid > 0 ? `，已到账 ¥${this.formatCurrency(paid)}` : ''
+				return `${time} · 拆分到账，共 ¥${this.formatCurrency(total)}${paidTip}`
+			}
+			return time
 		},
 		formatTime(timestamp) {
 			const date = new Date(timestamp || Date.now())

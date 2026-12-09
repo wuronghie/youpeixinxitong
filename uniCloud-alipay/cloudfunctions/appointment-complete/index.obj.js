@@ -2,12 +2,14 @@
  * 完成课程云对象
  * 功能：课程完成、试课结算、信息费处理
  *
- * 交易结算规则（2026/06）：
+ * 交易结算规则（2026/11）：
  * 1) 教师信息费（order_type='deposit'，金额=hourly_rate × 2）在聊天开启时支付：
- *    · 无论试课成功/失败，信息费均归平台收取，不退回
+ *    · 试课成功 → 信息费归平台收取
+ *    · 试课失败 → 信息费全额退回教师（现金原路退回 + 返还所用优惠券），并关闭该对聊天权限
  * 2) 试课费分账：
  *    · 试课成功 → 教师收入 = 100% × original_amount
- *    · 试课失败 → 教师收入 = 70% × original_amount；家长自动退款 30% × actualPaidAmount
+ *    · 试课失败 → 教师收入 = 70% × original_amount；
+ *      家长退款 = actualPaidAmount - 教师收入（用券抵扣部分由平台承担，券同时返还家长）
  * 3) 对外接口：
  *    · confirmTrialSuccess(appointment_id) — 家长确认试课满意
  *    · confirmTrialFail(appointment_id, reason) — 家长确认试课不满意
@@ -16,7 +18,14 @@
 
 const { resolveAppointmentAttendance } = require('./appointment-attendance-resolver.js')
 const { notifyAppointmentPeers } = require('notify-push')
-const { notifyAppointmentDoneOa } = require('./helpers/notify-oa')
+const { notifyAppointmentDoneOa, notifyTrialResultOa } = require('./helpers/notify-oa')
+const {
+  executeParentPartialRefund,
+  refundTeacherInfoFee,
+  closePairChat,
+  buildTrialFailMessage
+} = require('./helpers/trial-settlement.js')
+const { restoreUserCoupon } = require('coupon-restore')
 
 // 工具函数（内嵌）
 function success(data = null, message = 'success') {
@@ -450,115 +459,6 @@ async function countAcceptedTrialStudents(db, teacher_id) {
   return agg.data && agg.data.length > 0 ? Number(agg.data[0].total || 0) : 0
 }
 
-/** 解析微信支付 out_trade_no */
-async function resolveOutTradeNo(db, order) {
-  if (!order) return null
-  if (order.out_trade_no) return order.out_trade_no
-  if (order.order_no) {
-    try {
-      const uniPayDoc = await db.collection('uni-pay-orders')
-        .where({ order_no: order.order_no })
-        .limit(1)
-        .get()
-      if (uniPayDoc.data && uniPayDoc.data.length > 0 && uniPayDoc.data[0].out_trade_no) {
-        return uniPayDoc.data[0].out_trade_no
-      }
-    } catch (e) {
-      console.warn('[resolveOutTradeNo] 通过 order_no 查找失败:', e.message)
-    }
-  }
-  if (order.appointment_id) {
-    try {
-      const uniPayDoc = await db.collection('uni-pay-orders')
-        .where({ 'custom.appointment_id': order.appointment_id })
-        .limit(1)
-        .get()
-      if (uniPayDoc.data && uniPayDoc.data.length > 0 && uniPayDoc.data[0].out_trade_no) {
-        return uniPayDoc.data[0].out_trade_no
-      }
-    } catch (e) {
-      console.warn('[resolveOutTradeNo] 通过 appointment_id 查找失败:', e.message)
-    }
-  }
-  return null
-}
-
-/**
- * 试课失败时自动向家长退还部分试课费（微信原路退回）
- * @returns {{ success: boolean, refundAmount: number, message?: string }}
- */
-async function executeParentPartialRefund(db, paymentOrder, refundAmount, appointment) {
-  const amount = roundCurrency(refundAmount)
-  if (!paymentOrder || amount <= 0) {
-    return { success: true, refundAmount: 0, skipped: true }
-  }
-  if (paymentOrder.auto_partial_refunded) {
-    return { success: true, refundAmount: paymentOrder.auto_partial_refund_amount || amount, skipped: true }
-  }
-
-  const actualPaid = roundCurrency(Number(paymentOrder.amount || 0))
-  const safeRefund = Math.min(amount, actualPaid)
-  if (safeRefund <= 0) {
-    return { success: true, refundAmount: 0, skipped: true }
-  }
-
-  const out_trade_no = await resolveOutTradeNo(db, paymentOrder)
-  if (!out_trade_no) {
-    console.error('[executeParentPartialRefund] 未找到 out_trade_no', paymentOrder._id)
-    return { success: false, refundAmount: safeRefund, message: '未找到支付单号，无法自动退款' }
-  }
-
-  const out_refund_no = `TRIAL30_${String(paymentOrder._id).slice(-8)}_${Date.now()}`
-  const uniPayCo = uniCloud.importObject('uni-pay-co', { customUI: true })
-  const refundRes = await uniPayCo.refund({
-    out_trade_no,
-    out_refund_no,
-    refund_fee: Math.round(safeRefund * 100),
-    refund_desc: '试课不满意，退还30%试课费'
-  })
-
-  if (!refundRes || refundRes.errCode !== 0) {
-    console.error('[executeParentPartialRefund] uni-pay 退款失败:', refundRes)
-    return {
-      success: false,
-      refundAmount: safeRefund,
-      message: (refundRes && refundRes.errMsg) || '家长退款失败'
-    }
-  }
-
-  const now = Date.now()
-  await db.collection('payment-orders').doc(paymentOrder._id).update({
-    auto_partial_refunded: true,
-    auto_partial_refund_amount: safeRefund,
-    auto_partial_refund_time: now,
-    refund_amount: safeRefund,
-    update_time: now
-  })
-
-  try {
-    await db.collection('payment-refunds').add({
-      order_id: paymentOrder._id,
-      order_no: paymentOrder.order_no,
-      appointment_id: appointment._id,
-      payer_id: appointment.parent_id,
-      amount: safeRefund,
-      reason: '试课不满意自动退款30%',
-      refund_type: 'only_refund',
-      description: '系统自动：试课失败家长获得30%试课费退款',
-      status: 'success',
-      teacher_review_status: 'approved',
-      teacher_id: appointment.teacher_id,
-      create_time: now,
-      update_time: now,
-      finish_time: now
-    })
-  } catch (e) {
-    console.warn('[executeParentPartialRefund] 写入退款记录失败（不影响主流程）:', e)
-  }
-
-  return { success: true, refundAmount: safeRefund }
-}
-
 module.exports = {
   _before: function() {
     // 云对象前置方法
@@ -710,7 +610,11 @@ module.exports = {
         console.warn('[confirmTrialSuccess] push 失败:', pushErr)
       }
       try {
-        await notifyAppointmentDoneOa(appointment, Date.now())
+        await notifyTrialResultOa(appointment, {
+          result: 'success',
+          time: settlementTime,
+          teacherIncome: settlement.teacherIncome
+        })
       } catch (oaErr) {
         console.warn('[confirmTrialSuccess] 服务号通知失败:', oaErr && (oaErr.message || oaErr))
       }
@@ -734,8 +638,9 @@ module.exports = {
    *
    * 结算规则：
    *   · 教师收入 = 70% × original_amount
-   *   · 家长退款 = 30% × actualPaidAmount（微信原路退回）
-   *   · 信息费归平台，不退回
+   *   · 家长退款 = actualPaidAmount - 教师收入（微信原路退回），用券抵扣部分由平台承担
+   *   · 家长用券 → 返还优惠券
+   *   · 教师信息费 → 现金原路全额退回 + 返还所用优惠券，随后关闭该对聊天权限
    *
    * @param {Object} params
    * @param {String} params.appointment_id 预约ID
@@ -783,23 +688,26 @@ module.exports = {
         return error(readyCheck.message)
       }
 
-      // 5. 试课失败：教师 70%，家长退 30%
+      // 5. 试课失败结算：
+      //    教师拿原价的 70%；家长拿回「实付 - 教师所得」的差额，用券抵扣的部分由平台承担。
+      //    例：原价 240、用券 40、实付 200 → 教师 168、家长退 32、平台 0。
       const paymentOrder = await getLatestPaidCourseOrder(db, appointment_id)
       const settlement = buildSettlementResult(appointment, paymentOrder)
       const teacherShareRate = 0.7
-      const parentRefundRate = 0.3
       settlement.teacherIncome = roundCurrency(settlement.originalAmount * teacherShareRate)
-      const parentRefundAmount = roundCurrency(settlement.actualPaidAmount * parentRefundRate)
+      const parentRefundAmount = roundCurrency(
+        Math.max(0, settlement.actualPaidAmount - settlement.teacherIncome)
+      )
       settlement.platformFee = roundCurrency(
         Math.max(0, settlement.actualPaidAmount - settlement.teacherIncome - parentRefundAmount)
       )
 
-      console.log('[confirmTrialFail] 试课失败结算（70% 教师 + 30% 退家长）:', {
+      console.log('[confirmTrialFail] 试课失败结算（教师 70% + 家长差额退款）:', {
         appointment_id,
         originalAmount: settlement.originalAmount,
         actualPaidAmount: settlement.actualPaidAmount,
+        discountAmount: settlement.discountAmount,
         teacherShareRate,
-        parentRefundRate,
         teacherIncome: settlement.teacherIncome,
         parentRefundAmount,
         platformFee: settlement.platformFee
@@ -843,8 +751,9 @@ module.exports = {
         update_time: Date.now()
       })
 
-      // 7.1 家长自动退款 30% 试课费
+      // 7.1 家长退回差额；用券抵扣的部分同时返还优惠券
       let parentRefundResult = { success: true, refundAmount: 0, skipped: true }
+      let parentCouponResult = { restored: false, skipped: true }
       if (paymentOrder && parentRefundAmount > 0) {
         parentRefundResult = await executeParentPartialRefund(
           db,
@@ -853,7 +762,7 @@ module.exports = {
           appointment
         )
         if (!parentRefundResult.success) {
-          console.error('[confirmTrialFail] 家长30%退款失败:', parentRefundResult.message)
+          console.error('[confirmTrialFail] 家长差额退款失败:', parentRefundResult.message)
         } else {
           await db.collection('appointments').doc(appointment_id).update({
             parent_refund_amount: parentRefundResult.refundAmount,
@@ -862,9 +771,19 @@ module.exports = {
           })
         }
       }
+      if (paymentOrder && paymentOrder.user_coupon_id) {
+        parentCouponResult = await restoreUserCoupon(
+          db,
+          paymentOrder.user_coupon_id,
+          '试课未成功，试课费优惠券返还'
+        )
+      }
 
-      // 8. 信息费归平台，试课失败也不退回
-      console.log('[confirmTrialFail] 信息费不退回，归平台收取:', { appointment_id })
+      // 8. 信息费全额退回教师（现金原路退回 + 返还优惠券），退回后再关闭该对聊天权限。
+      //    退款失败时保留聊天权限（钱还没退回，不能先断掉教师已付费的权益），由平台补退。
+      const infoFeeResult = await refundTeacherInfoFee(db, appointment)
+      const canCloseChat = infoFeeResult.refunded || infoFeeResult.skipped
+      const closedChatCount = canCloseChat ? await closePairChat(db, appointment) : 0
 
       // 9. 更新教师试课统计 + 学员数
       const dbCmd = db.command
@@ -899,12 +818,32 @@ module.exports = {
         await notifyAppointmentPeers(appointment, {
           status: 'completed',
           title: '试课结果已确认',
-          content: '家长已确认试课不满意，费用已按规则结算',
-          extra: { action: 'trial_fail' },
+          content: infoFeeResult.refunded
+            ? `家长已确认试课不满意，课酬 ¥${roundCurrency(settlement.teacherIncome).toFixed(2)} 已结算，信息费 ¥${roundCurrency(infoFeeResult.refundAmount).toFixed(2)} 已退回，聊天权限已关闭`
+            : `家长已确认试课不满意，课酬 ¥${roundCurrency(settlement.teacherIncome).toFixed(2)} 已结算（信息费待平台退回）`,
+          extra: {
+            action: 'trial_fail',
+            info_fee_refunded: !!infoFeeResult.refunded
+          },
           excludeUserId: appointment.parent_id
         })
       } catch (pushErr) {
         console.warn('[confirmTrialFail] push 失败:', pushErr)
+      }
+
+      try {
+        await notifyTrialResultOa(appointment, {
+          result: 'fail',
+          time: settlementTime,
+          teacherIncome: settlement.teacherIncome,
+          parentRefundAmount: parentRefundResult.refundAmount || parentRefundAmount,
+          infoFeeRefundAmount: infoFeeResult.refundAmount || 0,
+          infoFeeRefunded: !!infoFeeResult.refunded,
+          infoFeeCouponRestored: !!infoFeeResult.coupon_restored,
+          parentCouponRestored: !!parentCouponResult.restored
+        })
+      } catch (oaErr) {
+        console.warn('[confirmTrialFail] 服务号通知失败:', oaErr && (oaErr.message || oaErr))
       }
 
       return success({
@@ -914,12 +853,15 @@ module.exports = {
         teacher_income: settlement.teacherIncome,
         parent_refund_amount: parentRefundResult.refundAmount || parentRefundAmount,
         platform_fee: settlement.platformFee,
-        info_fee_refunded: false,
+        parent_coupon_restored: !!parentCouponResult.restored,
+        info_fee_refunded: !!infoFeeResult.refunded,
+        info_fee_refund_amount: infoFeeResult.refundAmount || 0,
+        info_fee_coupon_restored: !!infoFeeResult.coupon_restored,
+        info_fee_refund_failed_reason: infoFeeResult.refunded ? '' : (infoFeeResult.message || ''),
+        chat_closed: closedChatCount > 0,
         can_review: true,
         can_reinvite_trial: true
-      }, parentRefundResult.success
-        ? '已确认试课不满意，费用已按规则结算，教师可再次发起试课邀请'
-        : '试课结果已确认，教师收入已结算；家长退款处理异常，请联系平台')
+      }, buildTrialFailMessage(parentRefundResult, infoFeeResult))
     } catch (e) {
       console.error('[confirmTrialFail] 试课失败确认异常:', e)
       return error(e.message || '操作失败')

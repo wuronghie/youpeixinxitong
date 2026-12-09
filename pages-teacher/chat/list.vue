@@ -78,6 +78,7 @@ import TeacherTabBar from '@/pages-teacher/components/TeacherTabBar.vue'
 import pullRefreshMixin from '@/utils/pullRefreshMixin.js'
 import { CHAT_POLL_ENABLED, CHAT_POLL_INTERVAL } from '@/utils/chatPoll.js'
 import { onChatPush, offChatPush } from '@/utils/chatPush.js'
+import { setBadge } from '@/utils/badges.js'
 
 export default {
 	name: 'TeacherChatList',
@@ -310,6 +311,8 @@ export default {
 			const unreadConversations = this.list.filter(item => item.unread_count > 0).length
 			const unreadMessages = this.list.reduce((sum, item) => sum + Number(item.unread_count || 0), 0)
 			this.stats = { total, unreadConversations, unreadMessages }
+			// 列表数据即当前未读口径，顺手对齐底边栏
+			setBadge('chat', unreadMessages)
 		},
 		filterList() {
 			let filtered = [...this.list]

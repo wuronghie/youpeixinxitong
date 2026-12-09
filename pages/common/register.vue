@@ -16,6 +16,19 @@
 			</view>
 
 			<view class="form-card" :class="{ muted: !canEdit }">
+				<view class="form-row">
+					<text class="form-label">家长姓名 <text class="req">*</text></text>
+					<!-- type="nickname" 是微信允许的昵称填写方式；授权已不返回昵称，需用户主动填写 -->
+					<input
+						class="form-input"
+						v-model.trim="formData.real_name"
+						:disabled="!canEdit"
+						:type="nameInputType"
+						maxlength="20"
+						placeholder="请填写您的姓名"
+						placeholder-class="ph"
+					/>
+				</view>
 				<view class="form-row last">
 					<text class="form-label">手机号码 <text class="req">*</text></text>
 					<view class="phone-side">
@@ -159,6 +172,7 @@ import { mockUserInfo, useMockData } from '@/utils/mockData.js'
 import pullRefreshMixin from '@/utils/pullRefreshMixin.js'
 import { getDefaultAvatarUrl, displayImageUrl } from '@/utils/imageConfig.js'
 import { redirectByRole } from '@/utils/auth.js'
+import { pickRealName } from '@/utils/displayName.js'
 import { bindWeixinPhoneAndSync, refreshBoundPhone, pickUserPhone, isValidCnMobile } from '@/utils/wxPhone.js'
 import { 
 	chooseLocation, 
@@ -188,6 +202,7 @@ export default {
 				avatar: '',
 				avatarFileId: '',
 				nickname: '',
+				real_name: '',
 				phone: '',
 				student_name: '',
 				student_gender: '', // 孩子性别（必填）：'male' | 'female'
@@ -217,8 +232,23 @@ export default {
 		hasBoundPhone() {
 			return isValidCnMobile(this.formData.phone)
 		},
+		/**
+		 * 昵称输入类型：仅微信小程序支持 type="nickname"（可一键填入微信昵称）
+		 */
+		nameInputType() {
+			// #ifdef MP-WEIXIN
+			return 'nickname'
+			// #endif
+			// #ifndef MP-WEIXIN
+			return 'text'
+			// #endif
+		},
 		heroName() {
-			return this.formData.nickname || this.formData.student_name || '家长用户'
+			return (
+				pickRealName(this.formData.real_name, this.formData.nickname) ||
+				this.formData.student_name ||
+				'家长用户'
+			)
 		},
 		heroSubtitle() {
 			if (this.role !== 'parent') {
@@ -312,7 +342,7 @@ export default {
 					this.fillFormFromProfile(profile)
 					const nextStored = {
 						...stored,
-						nickname: profile.nickname || stored.nickname,
+						nickname: profile.parent_info?.real_name || profile.nickname || stored.nickname,
 						avatar: profile.avatar || stored.avatar,
 						role: profile.role || stored.role,
 						parent_info: profile.parent_info || stored.parent_info || {},
@@ -379,6 +409,7 @@ export default {
 				avatar: avatarUrl || defaultAvatar,
 				avatarFileId: avatarFileId || '',
 				nickname: profile.nickname || profile.wx_nickname || '',
+				real_name: pickRealName(pInfo.real_name, profile.nickname, profile.wx_nickname),
 				phone: pickUserPhone(profile) || profile.phone || '',
 				student_name: pInfo.student_name || '',
 				student_gender: studentGenderStr,
@@ -596,6 +627,10 @@ export default {
 				uni.showToast({ title: '请填写或获取正确的手机号', icon: 'none' })
 				return false
 			}
+			if (!this.formData.real_name) {
+				uni.showToast({ title: '请填写您的姓名', icon: 'none' })
+				return false
+			}
 			if (!this.formData.student_name) {
 				uni.showToast({ title: '请填写学生姓名', icon: 'none' })
 				return false
@@ -635,6 +670,7 @@ export default {
 				}
 				
 				const payload = {
+					real_name: this.formData.real_name,
 					phone: this.formData.phone,
 					avatar: this.formData.avatarFileId || this.formData.avatar,
 					student_name: this.formData.student_name,
@@ -670,6 +706,7 @@ export default {
 					}
 					const stored = uni.getStorageSync('userInfo') || {}
 					const parentInfo = {
+						real_name: this.formData.real_name,
 						student_name: this.formData.student_name,
 						student_gender: this.formData.student_gender,
 						student_grade: this.formData.student_grade,
@@ -690,7 +727,7 @@ export default {
 					}
 					const nextStored = {
 						...stored,
-						nickname: stored.nickname || this.formData.nickname,
+						nickname: this.formData.real_name || stored.nickname || this.formData.nickname,
 						avatar: this.formData.avatarFileId || this.formData.avatar || stored.avatar,
 						phone: this.formData.phone,
 						parent_info: parentInfo,

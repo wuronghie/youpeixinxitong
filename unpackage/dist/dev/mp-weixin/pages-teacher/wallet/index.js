@@ -69,7 +69,10 @@ const _sfc_main = {
       try {
         await this.requestMerchantTransfer(item);
         const walletObj = common_vendor.tr.importObject("teacher-wallet", { customUI: true });
-        const syncRes = await walletObj.syncWithdrawStatus({ withdraw_id: item._id });
+        const syncRes = await walletObj.syncWithdrawStatus({
+          withdraw_id: item.withdraw_id || item._id,
+          out_bill_no: item.out_bill_no || ""
+        });
         if (syncRes.code === 0 && syncRes.data && syncRes.data.status === "completed") {
           common_vendor.index.showToast({ title: "已到账", icon: "success" });
         } else {
@@ -77,7 +80,7 @@ const _sfc_main = {
         }
         await Promise.all([this.loadWallet(), this.loadPendingConfirms()]);
       } catch (e) {
-        common_vendor.index.__f__("error", "at pages-teacher/wallet/index.vue:153", "确认收款失败", e);
+        common_vendor.index.__f__("error", "at pages-teacher/wallet/index.vue:157", "确认收款失败", e);
         const msg = e && (e.errMsg || e.message) || "确认收款失败";
         if (String(msg).includes("cancel")) {
           common_vendor.index.showToast({ title: "已取消确认", icon: "none" });
@@ -142,7 +145,7 @@ const _sfc_main = {
           common_vendor.index.showToast({ title: res.message || "获取钱包信息失败", icon: "none" });
         }
       } catch (error) {
-        common_vendor.index.__f__("error", "at pages-teacher/wallet/index.vue:220", "获取钱包信息失败:", error);
+        common_vendor.index.__f__("error", "at pages-teacher/wallet/index.vue:224", "获取钱包信息失败:", error);
         common_vendor.index.showToast({ title: "获取钱包信息失败，请稍后再试", icon: "none" });
       } finally {
         this.loading = false;
@@ -155,6 +158,16 @@ const _sfc_main = {
     formatCurrency(value) {
       const num = Number(value || 0);
       return num.toFixed(2);
+    },
+    pendingDesc(item) {
+      const time = this.formatTime(item.create_time);
+      const total = Number(item.withdraw_amount || 0);
+      if (total > 0 && total > Number(item.amount || 0)) {
+        const paid = Number(item.paid_amount || 0);
+        const paidTip = paid > 0 ? `，已到账 ¥${this.formatCurrency(paid)}` : "";
+        return `${time} · 拆分到账，共 ¥${this.formatCurrency(total)}${paidTip}`;
+      }
+      return time;
     },
     formatTime(timestamp) {
       const date = new Date(timestamp || Date.now());
@@ -203,7 +216,7 @@ function _sfc_render(_ctx, _cache, $props, $setup, $data, $options) {
     c: common_vendor.f($data.pendingConfirms, (item, k0, i0) => {
       return {
         a: common_vendor.t($options.formatCurrency(item.amount)),
-        b: common_vendor.t($options.formatTime(item.create_time)),
+        b: common_vendor.t($options.pendingDesc(item)),
         c: $data.confirmingId === item._id,
         d: common_vendor.o(($event) => $options.confirmReceive(item), item._id),
         e: item._id

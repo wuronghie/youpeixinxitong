@@ -191,6 +191,7 @@
 	align-items: center;
 }
 .svc-tile.data-v-79e6a490 {
+	position: relative;
 	width: 80rpx;
 	height: 80rpx;
 	border-radius: 24rpx;
@@ -296,6 +297,17 @@
 	font-size: 20rpx;
 	line-height: 32rpx;
 	text-align: center;
+}
+.svc-dot.data-v-79e6a490 {
+	position: absolute;
+	top: -4rpx;
+	right: -4rpx;
+	width: 14rpx;
+	height: 14rpx;
+	border-radius: 50%;
+	background: #FA5151;
+	border: 2rpx solid #FFFFFF;
+	box-sizing: border-box;
 }
 .tabbar-spacer.data-v-79e6a490 {
 	height: 140rpx;

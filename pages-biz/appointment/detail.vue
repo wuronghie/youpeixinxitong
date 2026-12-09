@@ -70,9 +70,15 @@
 				<text class="form-label">应付金额</text>
 				<text class="form-price">¥{{ Number(payableAmount || 0).toFixed(2) }}</text>
 			</view>
-			<text v-if="appointment.course_type === 'trial'" class="hint">试课流程：教师须先向平台支付信息费（保证金，= 课时费×2 小时）方可联系您并发起邀请；您接受邀请并支付试课费后安排上课。教师下课打卡后，请点击「去评价并确认结果」完成结算：试课成功则试课费 100% 结算给教师；不满意则 70% 给教师、30% 原路退回。评价可只打星。下课 21 小时未评价会服务号提醒，满 24 小时将默认好评并按试课成功结算。如遇老师爽约等异常，请在确认结果前通过「申请退款」由平台审核。提交确认后不可再申请退款。</text>
+			<text v-if="appointment.course_type === 'trial'" class="hint">试课流程：教师须先向平台支付信息费（保证金，= 课时费×2 小时）方可联系您并发起邀请；您接受邀请并支付试课费后安排上课。教师下课打卡后，请点击「去评价并确认结果」完成结算：试课成功则试课费 100% 结算给教师；不满意则教师收取试课原价的 70%，您实际支付中超出该金额的部分原路退回，使用的优惠券一并返还，教师信息费全额退回。评价可只打星。下课 21 小时未评价会服务号提醒，满 24 小时将默认好评并按试课成功结算。如遇老师爽约等异常，请在确认结果前通过「申请退款」由平台审核。提交确认后不可再申请退款。</text>
 			<text v-else class="hint">您与该老师试课成功一次后，后续正式课平台不收费。优惠券由平台承担，老师获得完整课程金额；家长确认课程完成后结算到教师钱包。评价可只打星。下课 21 小时未评价会服务号提醒，满 24 小时将默认好评并完成结算。一旦您点击「去评价并确认完成」提交，将不可再申请退款。</text>
 		</view>
+
+		<trial-settlement-card
+			v-if="appointment.settlement"
+			:settlement="appointment.settlement"
+			role="parent"
+		/>
 
 		<attendance-progress-card
 			v-if="showAttendanceProgress"
@@ -136,6 +142,7 @@
 
 <script>
 import AttendanceProgressCard from '@/components/AttendanceProgressCard.vue'
+import TrialSettlementCard from '@/components/TrialSettlementCard.vue'
 import { getDefaultAvatarUrl } from '@/utils/imageConfig.js'
 import { createAndPay, createAndPayWithUniPay } from '../utils/payment.js'
 import { createAppPushMixin } from '@/utils/appPushMixin.js'
@@ -145,7 +152,8 @@ export default {
 	name: 'AppointmentDetail',
 	mixins: [createAppPushMixin(APP_PUSH_TYPES.APPOINTMENT_UPDATE)],
 	components: {
-		AttendanceProgressCard
+		AttendanceProgressCard,
+		TrialSettlementCard
 	},
 	data() {
 		return {
@@ -192,6 +200,13 @@ export default {
 			return this.formatStatus(this.appointment.status)
 		},
 		statusTip() {
+			const apt = this.appointment || {}
+			// 试课结果：家长只看自己的退款与课酬归属
+			if (apt.status === 'completed' && apt.course_type === 'trial' && apt.trial_result) {
+				return apt.trial_result === 'fail'
+					? '试课不满意，超出教师课酬的部分已退回，可在结算明细查看'
+					: '试课成功，试课费已结算给教师'
+			}
 			const map = {
 				pending_payment: this.isTeacherInvitedTrial
 					? '请尽快完成试课费用支付，支付后即可安排试课'
@@ -458,6 +473,9 @@ export default {
 						parent_paid_from_record: !!data.parent_paid_from_record,
 						parent_payment_time: data.parent_payment_time || data.payment_time || null,
 						deposit_paid: !!data.deposit_paid,
+						trial_result: data.trial_result || '',
+						// 后端算好的结算明细（金额以支付订单为准），按角色展示
+						settlement: data.settlement || null,
 						class_started_at: data.class_started_at || null,
 						class_started_location: data.class_started_location || null,
 						class_ended_at: data.class_ended_at || null,
@@ -1523,7 +1541,7 @@ export default {
 			
 			uni.showModal({
 				title: '确认试课不满意',
-				content: '确认本次试课不满意？\n\n· 教师获得 70% 试课费；\n· 您将获得 30% 试课费自动退款；\n· 教师之前支付的信息费由平台收取，不退回；\n· 教师可再次向您发起试课邀请。',
+				content: '确认本次试课不满意？\n\n· 教师获得试课费的 70%；\n· 您支付的实际金额中，超出教师所得的部分会原路退回；\n· 若您使用了优惠券，优惠券一并返还；\n· 教师之前支付的信息费全额退回，聊天权限关闭；\n· 教师可再次向您发起试课邀请。',
 				confirmText: '确认不满意',
 				cancelText: '再想想',
 				success: async res => {
@@ -1536,7 +1554,11 @@ export default {
 							fail_reason: '试课不满意'
 						})
 						if (result.code === 0) {
-							uni.showToast({ title: '已确认结果', icon: 'success' })
+							uni.showModal({
+								title: '试课结果已确认',
+								content: result.message || '已确认试课不满意，费用已按规则结算',
+								showCancel: false
+							})
 							if (this.appointment) {
 								this.appointment.status = 'completed'
 								this.appointment.trial_result = 'fail'
@@ -1563,7 +1585,7 @@ export default {
 			uni.showModal({
 				title: isTrial ? '确认试课成功' : '确认课程完成',
 				content: isTrial
-					? '确认本次试课成功？\n\n· 您支付的试课费 100% 结算给教师；\n· 教师之前支付的信息费由平台收取，不退回；\n· 确认后您可以发表评价。'
+					? '确认本次试课成功？\n\n· 您支付的试课费 100% 结算给教师；\n· 教师之前支付的信息费由平台收取；\n· 确认后您可以发表评价。'
 					: '确认课程已顺利完成？确认后将开启评价。',
 				confirmText: '确认',
 				success: async res => {

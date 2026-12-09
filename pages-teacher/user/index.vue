@@ -70,6 +70,7 @@
 				<view class="menu-left">
 					<view class="menu-ico">
 						<image class="menu-ico-img" :src="item.icon" mode="aspectFit"></image>
+						<view v-if="menuDot(item)" class="menu-dot"></view>
 					</view>
 					<text class="menu-text">{{ item.title }}</text>
 				</view>
@@ -133,17 +134,9 @@ import { ensureLoggedIn, clearStoredAuth, setStoredUserInfo } from '@/utils/auth
 import TeacherTabBar from '@/pages-teacher/components/TeacherTabBar.vue'
 import pullRefreshMixin from '@/utils/pullRefreshMixin.js'
 import { getDefaultAvatarUrl, getIconUrl, getInviteIconUrl, resolveCloudFileUrl } from '@/utils/imageConfig.js'
-
-// 微信授权已不返回真实昵称，uni-id 会写入「微信用户」等占位值，展示时需过滤
-const PLACEHOLDER_NAMES = ['微信用户', '用户', '家长', '教师']
-
-function pickRealName(...candidates) {
-	for (const item of candidates) {
-		const name = String(item || '').trim()
-		if (name && !PLACEHOLDER_NAMES.includes(name)) return name
-	}
-	return ''
-}
+import { invalidateCouponCache } from '@/utils/coupons.js'
+import { onBadges, offBadges, getBadges, refreshBadges } from '@/utils/badges.js'
+import { pickRealName } from '@/utils/displayName.js'
 
 export default {
 	name: 'TeacherUserCenter',
@@ -217,7 +210,8 @@ export default {
 					title: '我的优惠券',
 					desc: '支付信息费时可抵扣使用',
 					icon: getIconUrl('wallet.png'),
-					url: '/pages-teacher/coupon/list'
+					url: '/pages-teacher/coupon/list',
+					dot: 'coupon'
 				},
 				{
 					title: '评价管理',
@@ -235,7 +229,8 @@ export default {
 					title: '系统消息',
 					desc: '查看平台通知和审核结果',
 					icon: getIconUrl('bell.png'),
-					url: '/pages-teacher/user/messages'
+					url: '/pages-teacher/user/messages',
+					dot: 'system'
 				}
 			],
 			serviceIcon: getIconUrl('chat.png'),
@@ -251,7 +246,10 @@ export default {
 				verified: '已认证'
 			},
 			useMock: false,
-			loading: false
+			loading: false,
+			// 「我的」页红点：系统通知未读、优惠券新到账
+			badgeSystem: 0,
+			badgeCoupon: 0
 		}
 	},
 	computed: {
@@ -294,9 +292,32 @@ export default {
 		if (!ensureLoggedIn('teacher')) {
 			return
 		}
+		const cached = getBadges()
+		this.badgeSystem = cached.system
+		this.badgeCoupon = cached.coupon
+		this.bindBadges()
+		refreshBadges({ role: 'teacher', force: true }).catch(() => {})
 		this.loadData()
 	},
+	onUnload() {
+		if (this._onBadges) {
+			offBadges(this._onBadges)
+			this._onBadges = null
+		}
+	},
 	methods: {
+		bindBadges() {
+			if (this._onBadges) return
+			this._onBadges = (snapshot) => {
+				this.badgeSystem = Math.max(0, Number(snapshot.system) || 0)
+				this.badgeCoupon = Math.max(0, Number(snapshot.coupon) || 0)
+			}
+			onBadges(this._onBadges)
+		},
+		menuDot(item) {
+			if (!item || !item.dot) return false
+			return item.dot === 'coupon' ? this.badgeCoupon > 0 : this.badgeSystem > 0
+		},
 		contactService() {
 			const wechat = this.adminWechat
 			if (!wechat) {
@@ -559,6 +580,10 @@ export default {
 						bound: true,
 						bound_invite_code: (res.data && res.data.bound_invite_code) || inviteCode
 					})
+					// 邀请券可能刚发放，清掉券包缓存，进页面即为最新
+					if (Number((res.data && res.data.issued_count) || 0) > 0) {
+						invalidateCouponCache()
+					}
 					uni.showToast({ title: res.message || '邀请码填写成功', icon: 'success' })
 				} else {
 					uni.showToast({ title: res.message || '邀请码无效', icon: 'none', duration: 3000 })
@@ -587,7 +612,7 @@ export default {
 		async handleDeleteAccount() {
 			uni.showModal({
 				title: '注销账号',
-				content: '注销账号后将删除所有数据且不可恢复，注销后可以重新注册并选择角色。确定要注销吗？',
+				content: '注销后将删除您的账号、优惠券与站内消息，并抹除联系方式且不可恢复；历史预约、试课与收入记录会保留（对家长仍可见，仅显示「已注销」）。注销后可用同一微信重新注册并选择角色。确定要注销吗？',
 				confirmText: '确定注销',
 				cancelText: '取消',
 				confirmColor: '#ff9500',
@@ -870,6 +895,7 @@ export default {
 }
 
 .menu-ico {
+	position: relative;
 	width: 56rpx;
 	height: 56rpx;
 	border-radius: 16rpx;
@@ -879,6 +905,18 @@ export default {
 	justify-content: center;
 	margin-right: 20rpx;
 	flex-shrink: 0;
+}
+
+.menu-dot {
+	position: absolute;
+	top: -4rpx;
+	right: -4rpx;
+	width: 14rpx;
+	height: 14rpx;
+	border-radius: 50%;
+	background: #FA5151;
+	border: 2rpx solid #FFFFFF;
+	box-sizing: border-box;
 }
 
 .menu-ico-img {

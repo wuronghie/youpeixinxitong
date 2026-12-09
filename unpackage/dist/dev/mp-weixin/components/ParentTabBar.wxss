@@ -62,6 +62,19 @@
   min-width: 36rpx;
   padding: 0 8rpx;
 }
+
+/* 「我的」纯红点：有新系统通知或优惠券 */
+.dot.data-v-8fb1af6f {
+  position: absolute;
+  top: -4rpx;
+  right: -10rpx;
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 50%;
+  background: #fa5151;
+  border: 2rpx solid #ffffff;
+  box-sizing: border-box;
+}
 .badge-text.data-v-8fb1af6f {
   color: #ffffff;
   font-size: 18rpx;

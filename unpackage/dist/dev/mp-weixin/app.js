@@ -5,6 +5,9 @@ const utils_trialConfirmReminder = require("./utils/trialConfirmReminder.js");
 const utils_chatPush = require("./utils/chatPush.js");
 const utils_oaBind = require("./utils/oaBind.js");
 const utils_oaFollow = require("./utils/oaFollow.js");
+const utils_pendingInvite = require("./utils/pendingInvite.js");
+const utils_coupons = require("./utils/coupons.js");
+const utils_badges = require("./utils/badges.js");
 const utils_pagePullDownRefresh = require("./utils/pagePullDownRefresh.js");
 if (!Math) {
   "./pages/index/index.js";
@@ -62,30 +65,34 @@ if (!Math) {
 }
 const _sfc_main = {
   onLaunch: function() {
-    common_vendor.index.__f__("log", "at App.vue:9", "[App] Launch → 初始化 push 监听与 cid 绑定");
+    common_vendor.index.__f__("log", "at App.vue:12", "[App] Launch → 初始化 push 监听与 cid 绑定");
     utils_chatPush.setupChatPushListener();
     utils_chatPush.bindPushClientId().then((ok) => {
-      common_vendor.index.__f__("log", "at App.vue:12", "[App] 启动绑定 cid 结果=", ok);
+      common_vendor.index.__f__("log", "at App.vue:15", "[App] 启动绑定 cid 结果=", ok);
     });
     utils_oaBind.syncOaBind({ force: true });
   },
   onShow: function() {
-    common_vendor.index.__f__("log", "at App.vue:17", "[App] Show → 重新绑定 cid，拉取一次未读");
+    common_vendor.index.__f__("log", "at App.vue:20", "[App] Show → 重新绑定 cid，拉取一次未读");
     utils_chatPush.bindPushClientId().then((ok) => {
-      common_vendor.index.__f__("log", "at App.vue:19", "[App] Show 绑定 cid 结果=", ok);
+      common_vendor.index.__f__("log", "at App.vue:22", "[App] Show 绑定 cid 结果=", ok);
     });
     if (common_vendor.index.getStorageSync("uni_id_token")) {
-      utils_chatPush.refreshChatBadge("app-show");
+      utils_badges.refreshBadges({ force: true });
     }
     utils_oaBind.syncOaBind().then(() => {
       utils_oaFollow.promptFollowOfficialAccount({ delayMs: 400 });
     });
+    if (common_vendor.index.getStorageSync("uni_id_token")) {
+      const role = (common_vendor.index.getStorageSync("userInfo") || {}).role || "";
+      utils_pendingInvite.consumePendingInviteCode().then(() => utils_coupons.claimPendingCoupons(role)).then(() => utils_badges.refreshBadges({ role, force: true })).catch((err) => common_vendor.index.__f__("warn", "at App.vue:39", "[App] 优惠券自愈失败:", err));
+    }
     setTimeout(() => {
       utils_trialConfirmReminder.checkPendingTrialConfirmReminder();
     }, 600);
   },
   onHide: function() {
-    common_vendor.index.__f__("log", "at App.vue:34", "App Hide");
+    common_vendor.index.__f__("log", "at App.vue:46", "App Hide");
   }
 };
 function createApp() {

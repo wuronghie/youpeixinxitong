@@ -81,6 +81,7 @@ import pullRefreshMixin from '@/utils/pullRefreshMixin.js'
 import { getDefaultAvatarUrl, displayImageUrl } from '@/utils/imageConfig.js'
 import { CHAT_POLL_ENABLED, CHAT_POLL_INTERVAL } from '@/utils/chatPoll.js'
 import { onChatPush, offChatPush } from '@/utils/chatPush.js'
+import { setBadge } from '@/utils/badges.js'
 
 export default {
 	name: 'ChatList',
@@ -389,6 +390,8 @@ export default {
 				unreadConversations: unreadConversations || 0, 
 				unreadMessages: unreadMessages || 0 
 			}
+			// 列表数据即当前未读口径，顺手对齐底边栏，避免推送丢失时红点不动
+			setBadge('chat', unreadMessages)
 			console.log('[chat-list] 统计数据更新:', this.stats)
 		},
 		filterList() {

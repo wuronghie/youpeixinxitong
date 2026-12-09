@@ -71,7 +71,167 @@ async function enrichAppointmentDetail(db, appointment) {
 
   await resolveAppointmentAttendance(db, appointment, { persistHeal: true })
   await resolvePairDepositPaid(db, appointment, { persistHeal: true })
+  try {
+    appointment.settlement = await buildSettlementView(db, appointment)
+  } catch (e) {
+    console.warn('[appointment-query] 结算信息解析失败:', e)
+    appointment.settlement = null
+  }
   return appointment
+}
+
+function roundCurrency(value) {
+  return Number((Number(value) || 0).toFixed(2))
+}
+
+/** 优惠券是否已返还（试课失败/退款后状态会回到 unused 或 expired） */
+async function isCouponReturned(db, userCouponId) {
+  if (!userCouponId) return false
+  try {
+    const res = await db.collection('user-coupons').doc(userCouponId).get()
+    const row = res.data && res.data[0]
+    if (!row) return false
+    return !row.order_id && (row.status === 'unused' || row.status === 'expired')
+  } catch (e) {
+    return false
+  }
+}
+
+/**
+ * 汇总试课/课程结算金额，供家长端与教师端按角色展示。
+ * 金额全部以支付订单为准，前端不再自行推算，避免两端显示不一致。
+ */
+async function buildSettlementView(db, appointment) {
+  if (!appointment || !appointment._id) return null
+  const isTrial = appointment.course_type === 'trial'
+  // 只有「已完成且已有试课结果」的试课才需要展示结算明细，避免每次详情页多查一轮
+  if (!isTrial || appointment.status !== 'completed' || !appointment.trial_result) return null
+  const dbCmd = db.command
+
+  let courseOrder = null
+  try {
+    const orderRes = await db.collection('payment-orders')
+      .where({
+        appointment_id: appointment._id,
+        order_type: 'course_fee',
+        status: dbCmd.in(['paid', 'success'])
+      })
+      .orderBy('payment_time', 'desc')
+      .limit(1)
+      .get()
+    courseOrder = (orderRes.data && orderRes.data[0]) || null
+  } catch (e) {
+    console.warn('[appointment-query] 查询课程订单失败:', e)
+  }
+
+  const originalAmount = roundCurrency(
+    courseOrder
+      ? (courseOrder.original_amount || courseOrder.total_amount || appointment.total_amount || 0)
+      : (appointment.total_amount || 0)
+  )
+  const parentPaidAmount = roundCurrency(courseOrder ? courseOrder.amount : appointment.total_amount)
+  const discountAmount = roundCurrency(courseOrder ? courseOrder.discount_amount : 0)
+  const trialResult = appointment.trial_result || ''
+
+  // 教师课酬：优先用结算时落库的金额，缺失时按规则兜底
+  let teacherIncome = roundCurrency(appointment.teacher_income)
+  if (!teacherIncome) {
+    teacherIncome = isTrial && trialResult === 'fail'
+      ? roundCurrency(originalAmount * 0.7)
+      : roundCurrency(originalAmount || parentPaidAmount)
+  }
+  let parentRefundAmount = roundCurrency(appointment.parent_refund_amount)
+  if (isTrial && trialResult === 'fail' && !parentRefundAmount) {
+    parentRefundAmount = roundCurrency(
+      Math.max(0, parentPaidAmount - roundCurrency(originalAmount * 0.7))
+    )
+  }
+  // 退款是否真的已打出：以订单自动退款标记 / 预约退款状态为准，避免把「应退」显示成「已退」
+  let parentRefundDone = false
+  if (isTrial && trialResult === 'fail') {
+    if (courseOrder && courseOrder.auto_partial_refunded) {
+      parentRefundDone = true
+      parentRefundAmount = roundCurrency(courseOrder.auto_partial_refund_amount || parentRefundAmount)
+    } else if (appointment.refund_status === 'partial_auto' || appointment.refund_status === 'success') {
+      parentRefundDone = true
+    }
+  }
+
+  // 教师信息费：按「教师 + 家长」这一对查，可能挂在同对的其它预约上
+  let infoFeeOrder = null
+  if (isTrial && appointment.teacher_id) {
+    try {
+      const infoRes = await db.collection('payment-orders')
+        .where({
+          order_type: 'deposit',
+          payer_id: appointment.teacher_id,
+          status: dbCmd.in(['paid', 'success', 'refunded'])
+        })
+        .orderBy('payment_time', 'desc')
+        .limit(20)
+        .get()
+      const list = (infoRes.data || []).filter(o => !o.fee_kind || o.fee_kind === 'info_fee')
+      infoFeeOrder = list.find(o => o.appointment_id === appointment._id) || null
+      if (!infoFeeOrder && list.length) {
+        const ids = [...new Set(list.map(o => o.appointment_id).filter(Boolean))]
+        if (ids.length) {
+          const aptRes = await db.collection('appointments')
+            .where({ _id: dbCmd.in(ids), parent_id: appointment.parent_id })
+            .field({ _id: true })
+            .get()
+          const matched = new Set((aptRes.data || []).map(a => a._id))
+          infoFeeOrder = list.find(o => matched.has(o.appointment_id)) || null
+        }
+      }
+    } catch (e) {
+      console.warn('[appointment-query] 查询信息费订单失败:', e)
+    }
+  }
+
+  const infoFeeAmount = roundCurrency(infoFeeOrder ? infoFeeOrder.amount : 0)
+  const infoFeeDiscount = roundCurrency(infoFeeOrder ? infoFeeOrder.discount_amount : 0)
+  const infoFeeRefunded = !!(infoFeeOrder && (infoFeeOrder.info_fee_refunded || infoFeeOrder.status === 'refunded'))
+  const infoFeeRefundAmount = roundCurrency(
+    infoFeeOrder ? (infoFeeOrder.info_fee_refund_amount || infoFeeOrder.refund_amount || 0) : 0
+  )
+
+  const [parentCouponReturned, infoFeeCouponReturned, conversation] = await Promise.all([
+    isCouponReturned(db, courseOrder && courseOrder.user_coupon_id),
+    isCouponReturned(db, infoFeeOrder && infoFeeOrder.user_coupon_id),
+    (async () => {
+      try {
+        const convRes = await db.collection('chat-conversations')
+          .where({ teacher_id: appointment.teacher_id, parent_id: appointment.parent_id })
+          .field({ chat_enabled: true })
+          .limit(1)
+          .get()
+        return (convRes.data && convRes.data[0]) || null
+      } catch (e) {
+        return null
+      }
+    })()
+  ])
+
+  return {
+    is_trial: isTrial,
+    trial_result: trialResult,
+    original_amount: originalAmount,
+    parent_paid_amount: parentPaidAmount,
+    discount_amount: discountAmount,
+    teacher_income: teacherIncome,
+    parent_refund_amount: parentRefundAmount,
+    parent_refund_done: parentRefundDone,
+    parent_coupon_returned: parentCouponReturned,
+    parent_coupon_amount: discountAmount,
+    info_fee_amount: infoFeeAmount,
+    info_fee_discount_amount: infoFeeDiscount,
+    info_fee_refunded: infoFeeRefunded,
+    info_fee_refund_amount: infoFeeRefundAmount,
+    info_fee_coupon_returned: infoFeeCouponReturned,
+    teacher_pay_status: appointment.teacher_pay_status || '',
+    teacher_pay_fail_reason: appointment.teacher_pay_fail_reason || '',
+    chat_closed: conversation ? conversation.chat_enabled === false : false
+  }
 }
 
 module.exports = {
@@ -269,6 +429,15 @@ module.exports = {
               avatar: t.avatar || '',
               hourly_rate: displayHourlyRate,
               subjects: t.subjects || []
+            }
+          } else if (appointment.teacher_account_deleted) {
+            // 教师已注销账号：预约记录仍对家长可见，仅提示状态
+            appointment.teacher_info = {
+              name: '教师（已注销）',
+              display_name: '教师（已注销）',
+              avatar: '',
+              hourly_rate: Number(appointment.trial_invite_hourly_rate || appointment.hourly_rate || 0),
+              subjects: []
             }
           }
         } catch (e) {
@@ -485,7 +654,7 @@ module.exports = {
           // 格式化预约数据，添加教师信息
           appointments.forEach(item => {
             item.teacher_info = teacherMap[item.teacher_id] || { 
-              name: '教师', 
+              name: item.teacher_account_deleted ? '教师（已注销）' : '教师', 
               avatar: '', 
               hourly_rate: 0,
               subjects: []
@@ -830,12 +999,16 @@ module.exports = {
       const responseData = {
         appointment_id,
         status: 'completed',
-        complete_time: now
+        complete_time: now,
+        settlement: (completeResult && completeResult.data) || null
       }
-      
+
       console.log('[confirmCompletion] 课程完成流程结束:', responseData)
-      
-      return success(responseData, '课程已确认完成，教师收入已结算')
+
+      return success(
+        responseData,
+        (completeResult && completeResult.message) || '课程已确认完成，教师收入已结算'
+      )
       
     } catch (e) {
       console.error('确认课程完成失败:', e)
@@ -961,7 +1134,8 @@ module.exports = {
           
           // 格式化预约数据，添加家长信息
           appointments.forEach(item => {
-            item.parent_info = parentMap[item.parent_id] || { nickname: '家长', avatar: '' }
+            item.parent_info = parentMap[item.parent_id] ||
+              { nickname: item.parent_account_deleted ? '家长（已注销）' : '家长', avatar: '' }
             // 格式化日期时间显示
             if (item.appointment_date && item.start_time) {
               item.appointment_date_str = item.appointment_date
